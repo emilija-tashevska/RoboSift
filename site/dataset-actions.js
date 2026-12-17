@@ -1,13 +1,14 @@
 'use strict';
-const localService = document.documentElement.dataset.hosting !== 'static'
-  && location.protocol === 'http:' && ['localhost','127.0.0.1'].includes(location.hostname);
+const canConnect = document.documentElement.dataset.hosting !== 'static'
+  && ['http:', 'https:'].includes(location.protocol);
+let service = null;
 const trigger = document.querySelector('.analyze-trigger');
 const selectedForTraining = () => all().filter(r => ['Good','Excellent'].includes(r.label)).length;
 async function request(url, options) {
   const res = await fetch(url, options);
   let body;
   try { body = await res.json(); }
-  catch { throw new Error('Open Start Takecheck to use the local analysis service.'); }
+  catch { throw new Error('The scoring service is unavailable. You can still open the sample report.'); }
   if (!res.ok) throw new Error(body.message || 'The request could not finish.');
   return body;
 }
@@ -49,56 +50,91 @@ async function runExport(destination, token) {
   finally { $('start-export').disabled=false; }
 }
 function setModes() {
-  const zip=$('source-kind').value==='zip', hub=$('export-kind').value==='hub', auto=$('auto-export').checked;
-  $('link-fields').hidden=zip;$('dataset-url').required=!zip;
+  const kind=$('source-kind').value;
+  const sample=kind==='sample', zip=kind==='zip', hub=$('export-kind').value==='hub';
+  const auto=!sample && $('auto-export').checked;
+  $('sample-fields').hidden=!sample;
+  $('link-fields').hidden=kind!=='hub';$('dataset-url').required=kind==='hub';
   $('zip-fields').hidden=!zip;$('dataset-zip').required=zip;
   $('hub-fields').hidden=!hub;$('export-repo').required=hub;
-  $('auto-destination').hidden=!auto;$('auto-repo').required=auto;
+  $('auto-export-line').hidden=sample;$('auto-destination').hidden=!auto;$('auto-repo').required=auto;
+  $('import-submit').textContent=sample?'Open sample report →':'Analyze dataset →';
+  $('provider-notice').hidden=sample;
+  $('provider-notice').textContent=service?.scoring_provider==='openai'
+    ? 'Live scoring sends task instructions and sampled camera frames to OpenAI. Usage counts toward the owner’s spending limit.'
+    : 'The vision model scores these recordings on the computer running the app.';
 }
-if (!localService) {
-  trigger.textContent='Browse episodes ↓';trigger.onclick=()=>$('library').scrollIntoView();
-  $('import').remove();$('training-export').remove();$('dataset-export').remove();
-} else {
-  for (const id of ['source-kind','export-kind','auto-export']) $(id).onchange=setModes;
+async function connectService() {
+  if (canConnect) {
+    try { service=await request('/api/health'); } catch { service=null; }
+  }
+  const connected=service?.ready===true;
+  const scoring=connected && service.scoring_available!==false;
+  for (const option of $('source-kind').options) option.disabled=option.value!=='sample' && !scoring;
+  $('dataset-export').hidden=!connected;
+  $('service-notice').hidden=scoring;
+  $('service-notice').textContent=connected
+    ? (service.scoring_status || 'Live scoring is currently unavailable. The sample is ready to explore.')
+    : 'This demo includes the sample. Open the scoring app to use your own dataset.';
   setModes();
-  $('use-example').onclick=()=>{$('dataset-url').value='https://huggingface.co/datasets/lerobot/droid_100';};
-  trigger.onclick=()=>$('import').showModal();
-  $('dataset-export').onclick=showExport;
-  $('training-form').onsubmit=async e=>{
-    e.preventDefault();
-    if(activeJob){$('export-status').textContent='Wait for the current job to finish.';return;}
-    const hub=$('export-kind').value==='hub', token=$('export-token').value.trim();
-    $('export-token').value='';activeJob=true;
-    try {await runExport(hub?$('export-repo').value.trim():'',hub?token:'');} finally {activeJob=false;}
-  };
-  $('import-form').onsubmit=async e=>{
-    e.preventDefault();
-    if(activeJob){$('import-status').textContent='Wait for the current job to finish.';return;}
-    activeJob=true;$('import-submit').disabled=true;
-    const status=$('import-status'),zip=$('source-kind').value==='zip',auto=$('auto-export').checked;
-    const destination=$('auto-repo').value.trim(),token=auto?$('auto-token').value.trim():'';
-    $('auto-token').value='';
-    try {
-      status.textContent=zip?'Reading your dataset ZIP…':'Opening the source dataset…';
-      const file=$('dataset-zip').files[0];
-      if (zip && (!file || file.size>2000000000)) throw new Error('Choose a ZIP up to 2 GB.');
-      const job=zip?await request('/api/upload',{method:'POST',headers:{'Content-Type':'application/zip'},body:file}):await post('/api/analyze',{url:$('dataset-url').value.trim()});
-      const state=await follow(job.job,status);
-      loadReport(await request(state.report));
-      history.replaceState(null,'','#report='+report.id);$('import').close();
-      $('dataset-zip').value='';notify(state.cached?'Loaded the saved assessment.':'Analysis complete.');
-      if(auto){
-        $('export-kind').value='hub';setModes();$('export-repo').value=destination;
-        showExport();await runExport(destination,token);
-      }
-    }catch(error){status.textContent=error.message;}
-    finally{activeJob=false;$('import-submit').disabled=false;}
-  };
-  $('import').addEventListener('close',()=>{ $('auto-token').value=''; });
-  $('training-export').addEventListener('close',()=>{ $('export-token').value=''; });
-  if(location.hash==='#import') trigger.click();
-  const savedReport=location.hash.match(/^#report=([a-f0-9]{16})$/);
-  if(savedReport) request('reports/'+savedReport[1]+'/report.json')
-    .then(loadReport).catch(()=>notify('That local report is unavailable. Showing DROID-100.'));
-
 }
+const demo = window.TAKECHECK_DEMO;
+const rated = demo.episodes.filter(e=>Number.isFinite(e.score)).length;
+const review = demo.episodes.filter(e=>e.label==='Review').length;
+$('sample-info').textContent=demo.episodes.length+' episodes · '+rated+' scored · '+review+' for review';
+$('dataset-export').hidden=true;
+for (const id of ['source-kind','export-kind','auto-export']) $(id).onchange=()=>{
+  $('import-status').textContent='';
+  setModes();
+};
+setModes();
+connectService();
+$('use-example').onclick=()=>{$('dataset-url').value='https://huggingface.co/datasets/lerobot/droid_100';};
+trigger.onclick=()=>$('import').showModal();
+$('dataset-export').onclick=showExport;
+$('training-form').onsubmit=async e=>{
+  e.preventDefault();
+  if(activeJob){$('export-status').textContent='Wait for the current job to finish.';return;}
+  const hub=$('export-kind').value==='hub', token=$('export-token').value.trim();
+  $('export-token').value='';activeJob=true;
+  try {await runExport(hub?$('export-repo').value.trim():'',hub?token:'');} finally {activeJob=false;}
+};
+$('import-form').onsubmit=async e=>{
+  e.preventDefault();
+  const status=$('import-status');
+  if(activeJob){status.textContent='Wait for the current job to finish.';return;}
+  const kind=$('source-kind').value;
+  if(kind==='sample'){
+    loadReport(demo);
+    if(location.protocol!=='file:') history.replaceState(null,'',location.pathname+location.search);
+    $('import').close();notify('Opened the DROID-100 sample report.');return;
+  }
+  if(!service?.ready || service.scoring_available===false){
+    status.textContent='The scoring service is unavailable. Select the sample to continue.';return;
+  }
+  activeJob=true;$('import-submit').disabled=true;
+  const zip=kind==='zip',auto=$('auto-export').checked;
+  const destination=$('auto-repo').value.trim(),token=auto?$('auto-token').value.trim():'';
+  $('auto-token').value='';
+  try {
+    status.textContent=zip?'Reading your dataset ZIP…':'Opening the source dataset…';
+    const file=$('dataset-zip').files[0];
+    if (zip && (!file || file.size>2000000000)) throw new Error('Choose a ZIP up to 2 GB.');
+    const job=zip?await request('/api/upload',{method:'POST',headers:{'Content-Type':'application/zip'},body:file}):await post('/api/analyze',{url:$('dataset-url').value.trim()});
+    const state=await follow(job.job,status);
+    loadReport(await request(state.report));
+    history.replaceState(null,'','#report='+report.id);$('import').close();
+    $('dataset-zip').value='';notify(state.cached?'Loaded the saved assessment.':'Analysis complete.');
+    if(auto){
+      $('export-kind').value='hub';setModes();$('export-repo').value=destination;
+      showExport();await runExport(destination,token);
+    }
+  }catch(error){status.textContent=error.message;}
+  finally{activeJob=false;$('import-submit').disabled=false;}
+};
+$('import').addEventListener('close',()=>{ $('auto-token').value=''; });
+$('training-export').addEventListener('close',()=>{ $('export-token').value=''; });
+if(location.hash==='#import') trigger.click();
+const savedReport=location.hash.match(/^#report=([a-f0-9]{16})$/);
+if(canConnect && savedReport) request('reports/'+savedReport[1]+'/report.json')
+  .then(loadReport).catch(()=>notify('That report is unavailable. Showing DROID-100.'));

@@ -39,7 +39,7 @@ function loadReport(data){
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
   if(report.repo.startsWith('local:')){
     $('dataset-title').textContent='Uploaded dataset';
-    $('repo').removeAttribute('href');$('repo').textContent='Local upload';
+    $('repo').removeAttribute('href');$('repo').textContent='Dataset ZIP';
   }
   $('robot').textContent=report.robot;
   renderReport();showEpisode(currentId,false);

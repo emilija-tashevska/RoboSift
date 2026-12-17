@@ -18,14 +18,35 @@ from urllib.parse import urlsplit
 
 import analyzer as core
 import dataset_io
+import live_scoring
 
 jobs={}
 lock=threading.Lock()
-RUNTIME=Path(os.environ.get("TAKECHECK_RUNTIME",core.ROOT.parent.parent/"work/runtime"))
+RUNTIME=Path(live_scoring.setting("RUNTIME",core.ROOT.parent.parent/"work/runtime"))
 
 def model_ready():
     try: return core.request_json(core.MODEL_URL+"/health",timeout=2).get("status")=="ok"
     except (OSError,ValueError):return False
+
+def scoring_health():
+    try:
+        provider = live_scoring.provider()
+    except live_scoring.ScoringUnavailable as err:
+        return {"scoring_provider":"unavailable", "scoring_available":False, "scoring_status":str(err)}
+    try:
+        if provider == "openai":
+            live_scoring.check_ready()
+            message = "Live scoring sends the task instructions and sampled camera frames to OpenAI."
+        else:
+            weights = RUNTIME / "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
+            projector = RUNTIME / "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"
+            if not (weights.is_file() and projector.is_file() and any((RUNTIME/"llama").rglob("llama-server"))) and not model_ready():
+                raise live_scoring.ScoringUnavailable("Install the local vision runtime to score new recordings.")
+            message = "The local vision scorer processes the recordings on this computer."
+        return {"scoring_provider":provider, "scoring_available":True, "scoring_status":message}
+    except (live_scoring.ScoringUnavailable, OSError) as err:
+        return {"scoring_provider":provider, "scoring_available":False, "scoring_status":str(err)}
+
 
 def start_model():
     if model_ready():return None
@@ -34,7 +55,7 @@ def start_model():
     projector=RUNTIME/"mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"
     if not binaries or not model.is_file() or not projector.is_file():
         raise ValueError("The local vision runtime is unavailable. The saved DROID report is ready to explore.")
-    keyfile=Path(os.environ.get("TAKECHECK_KEYFILE",RUNTIME/"local-key"))
+    keyfile=Path(live_scoring.setting("KEYFILE",RUNTIME/"local-key"))
     if not keyfile.exists():
         with os.fdopen(os.open(keyfile,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"w") as f:
             f.write(secrets.token_hex(24)+"\n")
@@ -62,15 +83,20 @@ def analyze_job(key, repo, upload=None):
             except (OSError, ValueError):
                 if repo!=core.DEMO_REPO:raise ValueError("Could not read this public dataset. Check the link and connection.")
                 rev=core.DEMO_REV
-        ident=core.hashlib.sha256((repo+rev+core.VERSION).encode()).hexdigest()[:16]
+        ident=core.report_id(repo, rev)
         report_path=core.SITE/"reports"/ident/"report.json"
         cached=report_path.is_file()
         if not cached:
+            if live_scoring.provider() == "openai":
+                live_scoring.check_ready()
             progress("Inspecting the recording format…")
             if not upload:
                 folder=core.fetch_dataset(repo,rev,progress)
-            progress("Loading the local vision scorer…")
-            runner=start_model()
+            if live_scoring.provider() == "local":
+                progress("Loading the local vision scorer…")
+                runner=start_model()
+            else:
+                progress("Preparing frames for OpenAI scoring…")
             core.analyze(repo,rev,folder,progress)
         publish(key,status="done",message="Saved analysis loaded." if cached else "Analysis complete.",cached=cached,report=f"reports/{ident}/report.json")
     except urllib.error.HTTPError as e:
@@ -107,19 +133,24 @@ class Handler(SimpleHTTPRequestHandler):
     def local_host(self):
         host=self.headers.get("Host","")
         return host in (f"localhost:{self.server.server_port}",f"127.0.0.1:{self.server.server_port}")
+    def local_origin(self):
+        return "http://" + self.headers["Host"]
     def do_GET(self):
         if not self.local_host():return self.send_error(403)
         path=urlsplit(self.path).path
-        if path=="/api/health":return self.json_reply(200,{"ready":True})
+        if path=="/api/health":return self.json_reply(200,{"ready":True, **scoring_health()})
         match = re.fullmatch(r"/api/exports/([a-f0-9]{64})\.zip", path)
         if match:
-            file = core.CACHE / "exports" / match[1] / "takecheck-training.zip"
+            folder = core.CACHE / "exports" / match[1]
+            file = folder / "robosift-training.zip"
+            if not file.is_file():
+                file = folder / "takecheck-training.zip"
             if not file.is_file():
                 return self.send_error(404)
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
             self.send_header("Content-Length", str(file.stat().st_size))
-            self.send_header("Content-Disposition", 'attachment; filename="takecheck-training.zip"')
+            self.send_header("Content-Disposition", 'attachment; filename="robosift-training.zip"')
             self.end_headers()
             with file.open("rb") as stream:
                 shutil.copyfileobj(stream, self.wfile)
@@ -131,7 +162,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.local_host():return self.send_error(403)
         origin=self.headers.get("Origin")
-        if origin and origin!="http://"+self.headers["Host"]:return self.send_error(403)
+        if origin and origin!=self.local_origin():return self.send_error(403)
         if self.path not in ("/api/upload", "/api/analyze", "/api/export"):
             return self.send_error(404)
         try:
@@ -201,6 +232,6 @@ if __name__=="__main__":
                 if core.request_json(url+"api/health").get("ready"):webbrowser.open(url);raise SystemExit()
             except (ValueError,OSError):pass
         raise
-    print("Takecheck is ready at "+url,flush=True)
+    print("RoboSift is ready at "+url,flush=True)
     if opt.open:threading.Timer(.3,lambda:webbrowser.open(url)).start()
     app.serve_forever()

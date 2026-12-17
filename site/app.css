@@ -7,3 +7,17 @@
 #compare{width:min(780px,calc(100vw - 30px))}.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}.compare-grid article{border:1px solid var(--line);background:white;border-radius:8px;overflow:hidden}.compare-grid h3{font-size:14px;margin:12px}.compare-grid video{width:100%;display:block;background:var(--dark);aspect-ratio:16/9}.compare-score{display:flex;align-items:center;gap:10px;margin:12px}.compare-score b{font-size:20px;letter-spacing:-.9px}.compare-grid article p{margin:12px;font-size:12px}
 @media(max-width:760px){.nav-wrap nav #guide-open{display:none}.nav-wrap nav #compare-open{font-size:12px}.compare-grid{grid-template-columns:1fr}.compare-grid video{max-height:190px}}
 .metric summary{list-style:none;cursor:pointer}.metric summary::-webkit-details-marker{display:none}.metric summary b:after{content:"⌄";margin-left:5px;color:#8a957f;font-size:11px}.metric[open] summary b:after{content:"⌃"}.metric-explanation{margin:6px 0 0;font-size:12px;line-height:1.5;color:#5e6858}.metric summary:focus-visible{outline:2px solid #7b9b5b;outline-offset:3px}#guide-footer{font-size:11px;color:#596451;text-decoration:underline}
+@media (max-width: 410px) {
+  .nav-wrap {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand analyze" "links links";
+    height: auto;
+    gap: 0 10px;
+    padding-top: 10px;
+  }
+  .nav-wrap .brand { grid-area: brand; }
+  .nav-wrap > .primary { grid-area: analyze; }
+  .nav-wrap nav { grid-area: links; gap: 18px; min-height: 38px; }
+  .nav-wrap nav .active, .nav-wrap nav #guide-open { display: grid; font-size: 12px; }
+}

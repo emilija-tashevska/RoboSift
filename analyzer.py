@@ -14,14 +14,15 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+import live_scoring
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "site"
-CACHE = Path(os.environ.get("TAKECHECK_CACHE", ROOT.parent.parent / "work" / "cache"))
-MODEL_URL = os.environ.get("TAKECHECK_MODEL_URL", "http://127.0.0.1:17994")
+CACHE = Path(live_scoring.setting("CACHE", ROOT.parent.parent / "work" / "cache"))
+MODEL_URL = live_scoring.setting("MODEL_URL", "http://127.0.0.1:17994")
 DEMO_REPO = "lerobot/droid_100"
 DEMO_REV = "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9"
 CAMERAS = ["observation.images.exterior_image_1_left", "observation.images.exterior_image_2_left", "observation.images.wrist_image_left"]
@@ -48,7 +49,7 @@ def parse_repo(value):
 
 def request_json(url, payload=None, timeout=40, headers=None):
     data = None if payload is None else json.dumps(payload).encode()
-    req = urllib.request.Request(url, data=data, headers={"Content-Type":"application/json","User-Agent":"Takecheck/1", **(headers or {})})
+    req = urllib.request.Request(url, data=data, headers={"Content-Type":"application/json","User-Agent":"RoboSift/1", **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.load(response)
 
@@ -190,9 +191,19 @@ def image_part(im):
     data=base64.b64encode(buf.getvalue()).decode()
     return {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+data}}
 
+def scorer_version():
+    return VERSION if live_scoring.provider() == "local" else VERSION + "-" + live_scoring.MODEL
+
+
+def report_id(repo, rev):
+    return hashlib.sha256((repo + rev + scorer_version()).encode()).hexdigest()[:16]
+
+
 def model_assessment(content, max_tokens):
+    if live_scoring.provider() == "openai":
+        return live_scoring.assess(content, max_tokens)
     payload={"model":"takecheck-vision","temperature":0,"seed":17,"max_tokens":max_tokens,"response_format":{"type":"json_object"},"messages":[{"role":"user","content":content}]}
-    keyfile = Path(os.environ.get("TAKECHECK_KEYFILE", Path(os.environ.get("TAKECHECK_RUNTIME", ROOT.parent.parent / "work/runtime")) / "local-key"))
+    keyfile = Path(live_scoring.setting("KEYFILE", Path(live_scoring.setting("RUNTIME", ROOT.parent.parent / "work/runtime")) / "local-key"))
     headers = {"Authorization": "Bearer "+keyfile.read_text().strip()} if keyfile.is_file() else {}
     reply=request_json(MODEL_URL+"/v1/chat/completions",payload,timeout=240,headers=headers)
     raw=reply["choices"][0]["message"]["content"]
@@ -332,7 +343,7 @@ def analyze(repo, rev, folder, progress=print):
     fps=float(info["fps"])
     all_x=np.asarray([r["observation.state"] for seq in signals.values() for r in seq],dtype=float)
     ranges=np.maximum(np.nanpercentile(all_x,95,axis=0)-np.nanpercentile(all_x,5,axis=0),1e-6)
-    key=hashlib.sha256((repo+rev+VERSION).encode()).hexdigest()[:16]
+    key=report_id(repo, rev)
     directory=SITE/"reports"/key
     directory.mkdir(parents=True,exist_ok=True)
     def relative(p): return str(p.relative_to(SITE))
@@ -379,7 +390,8 @@ def analyze(repo, rev, folder, progress=print):
             temp.write_text(json.dumps(item));temp.replace(cached)
         except (ValueError,KeyError,IndexError,TypeError,subprocess.SubprocessError,RuntimeError) as err:
             item.update(label="Unscored",reason=str(err)[:220])
-    report={"repo":repo,"revision":rev,"id":key,"version":VERSION,"model":"Qwen3-VL 4B","fps":fps,"robot":"Franka Panda","episodes":results}
+    model = live_scoring.MODEL if live_scoring.provider() == "openai" else "Qwen3-VL 4B"
+    report={"repo":repo,"revision":rev,"id":key,"version":scorer_version(),"model":model,"fps":fps,"robot":"Franka Panda","episodes":results}
     if not any(r.get("outcome") for r in results) and any(supported(r["task"]) for r in results):
         raise ValueError("No supported placement could be assessed. "+next((r["reason"] for r in results if supported(r["task"])),"Check the local vision scorer."))
     temp=directory/"report.tmp";temp.write_text(json.dumps(report,ensure_ascii=False));temp.replace(directory/"report.json")

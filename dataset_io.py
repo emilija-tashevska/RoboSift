@@ -92,7 +92,7 @@ def export_selection(payload):
         raise ValueError("Open a completed report first.")
     report_file = core.SITE / "reports" / key / "report.json"
     if not report_file.is_file():
-        raise ValueError("The selected report is unavailable on this Mac.")
+        raise ValueError("The selected report is unavailable in this workspace.")
     report = json.loads(report_file.read_text())
     changes = payload.get("corrections", {})
     if not isinstance(changes, dict):
@@ -121,12 +121,12 @@ def build_subset(report, selected, progress):
     manifest = {"source":report["repo"], "revision":report["revision"], "scorer_version":report["version"],
                 "selection":"Good and Excellent", "episodes":[dict(row, episode_index=i) for i,row in enumerate(selected)]}
     serial = json.dumps(manifest, sort_keys=True, indent=2)
-    key = hashlib.sha256(serial.encode()).hexdigest()
+    key = hashlib.sha256(("robosift-v1\n" + serial).encode()).hexdigest()
     exports = core.CACHE / "exports"
     exports.mkdir(parents=True, exist_ok=True)
     dest = exports / key
     with EXPORT_LOCK:
-        if (dest / "takecheck-training.zip").is_file():
+        if (dest / "robosift-training.zip").is_file():
             return dest
         with tempfile.TemporaryDirectory(dir=exports) as tmp:
             stage = Path(tmp)
@@ -145,13 +145,13 @@ def build_subset(report, selected, progress):
                 detail = result.stderr.decode(errors="replace").splitlines()[-1:]
                 raise ValueError("The LeRobot export failed. " + (detail[0][:170] if detail else "Check the source dataset."))
             dataset = stage / "clean"
-            (dataset / "takecheck-selection.json").write_text(serial)
+            (dataset / "robosift-selection.json").write_text(serial)
             droid = report["repo"] == core.DEMO_REPO and report["revision"] == core.DEMO_REV
             credit = "\nDROID recordings by Khazatsky et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Source](https://droid-dataset.github.io/). The recordings were selected and re-encoded.\n" if droid else ""
-            card = "---\ntags:\n- robotics\n- lerobot\n" + ("license: cc-by-4.0\n" if droid else "") + "---\n# Takecheck training selection\n\n"
-            (dataset / "README.md").write_text(card + f"{len(selected)} Good or Excellent episodes selected from {report['repo']} at revision {report['revision']}. See takecheck-selection.json for the mapping to original episode IDs and scores.\n" + credit)
+            card = "---\ntags:\n- robotics\n- lerobot\n" + ("license: cc-by-4.0\n" if droid else "") + "---\n# RoboSift training selection\n\n"
+            (dataset / "README.md").write_text(card + f"{len(selected)} Good or Excellent episodes selected from {report['repo']} at revision {report['revision']}. See robosift-selection.json for the mapping to original episode IDs and scores.\n" + credit)
             # Package only standard dataset files and provenance. Library caches stay local.
-            with zipfile.ZipFile(stage / "takecheck-training.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            with zipfile.ZipFile(stage / "robosift-training.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
                 for file in sorted(dataset.rglob("*")):
                     if file.is_file() and not any(part.startswith(".") for part in file.relative_to(dataset).parts):
                         z.write(file, file.relative_to(dataset))
@@ -176,7 +176,12 @@ def publish_subset(folder, destination, token):
         if receipt.is_file():
             saved = json.loads(receipt.read_text())
             remote = client.repo_info(destination, repo_type="dataset")
-            if saved["selection"] != folder.name or remote.sha != saved["revision"] or not remote.private:
+            known = {folder.name}
+            if saved["selection"] != folder.name:
+                # Prior releases keyed this same manifest without the export format prefix.
+                manifest = (folder / "clean" / "robosift-selection.json").read_bytes()
+                known.add(hashlib.sha256(manifest).hexdigest())
+            if saved["selection"] not in known or remote.sha != saved["revision"] or not remote.private:
                 raise ValueError("The destination changed or belongs to a different selection. Choose a new dataset name.")
             if saved["complete"]:
                 return "https://huggingface.co/datasets/" + destination
@@ -200,8 +205,8 @@ def publish_subset(folder, destination, token):
     record(parent, False)
     try:
         commit = client.upload_folder(repo_id=destination, repo_type="dataset", folder_path=str(folder / "clean"),
-                                     allow_patterns=["data/**", "videos/**", "meta/**", "README.md", "takecheck-selection.json"],
-                                     parent_commit=parent, commit_message="Add Takecheck training selection")
+                                     allow_patterns=["data/**", "videos/**", "meta/**", "README.md", "robosift-selection.json"],
+                                     parent_commit=parent, commit_message="Add RoboSift training selection")
     except Exception as err:
         raise ValueError("The upload did not finish. Your ZIP is available locally. Retry this selection to resume the private export.") from err
     record(commit.oid, True)

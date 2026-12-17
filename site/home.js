@@ -13,12 +13,7 @@ if (featured?.views.length) {
   document.getElementById('sample-reason').textContent = featured.reason;
 }
 
-// Hosted and offline copies open the included report. Imports use the local service.
 if (document.documentElement.dataset.hosting === 'static' || location.protocol === 'file:') {
-  const primary = document.getElementById('main-action');
-  const secondary = document.getElementById('scope-action');
-  primary.href = 'workspace.html';
-  primary.firstChild.textContent = 'Explore the demo ';
-  secondary.href = 'https://github.com/emilija-tashevska/takecheck#open-the-app';
-  secondary.firstChild.textContent = 'Get the local app ';
+  document.getElementById('support-intro').textContent =
+    'Explore the scored sample here. To analyze your own recordings, run the RoboSift app.';
 }

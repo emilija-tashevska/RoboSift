@@ -96,6 +96,10 @@ h3 { font-size: clamp(19px,1.55vw,25px); letter-spacing: -.037em; font-weight: 5
 .scope { display: grid; grid-template-columns: .9fr 1fr; gap: 10%; align-items: center; padding-top: clamp(45px,6vw,94px); padding-bottom: clamp(45px,6vw,94px); }
 .scope-copy p { margin-top: 0; font-size: 17px; }
 .scope-copy .text-action { margin-top: 7px; }
+.coverage { display: grid; grid-column: 1 / -1; grid-template-columns: 1.04fr 1fr; gap: clamp(24px,4vw,80px); border-top: 1px solid var(--rule); padding-top: 19px; margin: clamp(26px,3.6vw,52px) 0 0; }
+.coverage dt { color: #44523b; font: 650 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.coverage dd { margin: 5px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 49ch; text-wrap: pretty; }
+.hero:has(.coverage) { padding-bottom: clamp(24px,2.6vw,42px); }
 footer { border-top: 1px solid var(--rule); }
 .foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-top: 24px; padding-bottom: 24px; }
 .foot .wordmark { font-size: 20px; letter-spacing: -1.2px; }
@@ -127,6 +131,10 @@ footer { border-top: 1px solid var(--rule); }
   .open-workspace { font-size: 12px; padding: 9px 11px; gap: 7px; }
   .hero { grid-template-columns: 1fr; padding-top: 40px; padding-bottom: 28px; gap: 26px; }
   .hero-copy { padding: 0; }
+  .coverage { grid-template-columns: 1fr; gap: 11px; margin: 0; padding-top: 15px; }
+  .coverage > div { display: grid; grid-template-columns: 9.5ch 1fr; column-gap: 12px; align-items: baseline; }
+  .coverage dd { margin: 0; font-size: 13px; }
+  .coverage dt { font-size: 10px; }
   h1 { font-size: clamp(43px,12.2vw,79px); line-height: .99; margin: 17px 0 18px; }
   .intro { max-width: 480px; font-size: 16px; }
   .actions { margin-top: 20px; gap: 13px 22px; }

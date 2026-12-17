@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f6f6ee">
-  <meta name="description" content="Takecheck scores robot demonstrations and helps you export the strongest examples to Hugging Face for training. Explore real Franka arm recordings from DROID.">
-  <title>Takecheck · Find the right recordings for robot training</title>
+  <meta name="description" content="RoboSift scores robot demonstrations and helps you export the strongest examples to Hugging Face for training. Explore real Franka arm recordings from DROID.">
+  <title>RoboSift · Find the right recordings for robot training</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23c7f274'/%3E%3Cpath d='m9 19 7 7 15-16' fill='none' stroke='%2320271e' stroke-width='5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="home.css">
   <script defer src="seed.js"></script>
@@ -15,7 +15,7 @@
   <a href="#main" class="skip">Skip to content</a>
   <header class="masthead">
     <div class="wrap mast-inner">
-      <a class="wordmark" href="index.html" aria-label="Takecheck home"><span class="mark" aria-hidden="true"><i></i></span>Takecheck</a>
+      <a class="wordmark" href="index.html" aria-label="RoboSift home"><span class="mark" aria-hidden="true"><i></i></span>RoboSift</a>
       <nav aria-label="Main navigation"><a href="#workflow">How it works</a><a href="#scoring">Scoring</a></nav>
       <a class="open-workspace" href="workspace.html">Open workspace <span aria-hidden="true">↗</span></a>
     </div>
@@ -25,7 +25,7 @@
       <div class="hero-copy">
         <p class="eyeline"><span class="signal" aria-hidden="true"><i></i><i></i><i></i></span>Robot training data</p>
         <h1 id="headline"><span>Train robots on</span><br><em>better takes.</em></h1>
-        <p class="intro">Robots learn from the examples you give them. Takecheck scores your recordings and picks out the strongest demonstrations to send to Hugging Face for training.</p>
+        <p class="intro">A robot learns from the examples you give it. RoboSift scores each supported recording, shows where a task went right or wrong, and picks the clearest examples for training.</p>
         <div class="actions">
           <a class="button primary" id="main-action" href="workspace.html#import">Analyze a dataset <span aria-hidden="true">→</span></a>
           <a class="text-action" href="#scoring"><span class="little-play" aria-hidden="true"></span> See a scored take</a>
@@ -38,6 +38,10 @@
         <img class="arm" src="assets/franka-arm.webp" alt="A Franka research arm, with its gripper extended above the work surface." width="699" height="594" fetchpriority="high">
         <figcaption><span class="plate-key"><i aria-hidden="true"></i>Supported hardware</span><span>Franka Panda</span></figcaption>
       </figure>
+      <dl class="coverage" aria-label="Arm and evaluation support">
+        <div><dt>Supported today</dt><dd>Franka Panda recordings of single-object placements, like putting a marker in a cup.</dd></div>
+        <div><dt>On the roadmap</dt><dd>UR5e and xArm 7 support, plus checks for grasp stability and smooth movement.</dd></div>
+      </dl>
     </section>
 
     <section id="workflow" class="workflow" aria-labelledby="workflow-title">
@@ -45,9 +49,9 @@
         <p class="eyeline subdued">How it works</p>
         <h2 id="workflow-title">From recordings to a training set.</h2>
         <ol class="steps">
-          <li><span class="step-index" aria-hidden="true">01</span><div><h3>Bring your data</h3><p>In the local app, upload a zipped dataset or paste a Hugging Face dataset link. Start with DROID-format recordings from a Franka Panda arm.</p></div></li>
-          <li><span class="step-index" aria-hidden="true">02</span><div><h3>Find the good takes</h3><p>See a score out of 100 for clear, supported takes. Takecheck checks if the task succeeded, the action stayed in view, the time was well spent, and the footage is usable.</p></div></li>
-          <li><span class="step-index" aria-hidden="true">03</span><div><h3>Export for training</h3><p>Turn on automatic export in the local app. It sends the Good and Excellent episodes to a new private Hugging Face dataset for fine-tuning. You can also download your selection.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">01</span><div><h3>Bring your demonstrations</h3><p>Upload your recordings, paste a Hugging Face dataset link, or start with the sample. Each take pairs what the cameras saw with what the robot did.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">02</span><div><h3>See what’s worth teaching</h3><p>Did the object land in the right place? Could you see it happen? RoboSift scores clear outcomes out of 100 and flags uncertain endings for a second look.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">03</span><div><h3>Build your training set</h3><p>Keep the Good and Excellent takes. Download them or send them automatically to a private Hugging Face dataset, with camera frames and robot actions aligned for fine-tuning.</p></div></li>
         </ol>
       </div>
     </section>
@@ -76,13 +80,13 @@
     </section>
 
     <section class="scope wrap" aria-labelledby="scope-title">
-      <div><p class="eyeline subdued">Dataset support</p><h2 id="scope-title">Start with Franka.</h2></div>
-      <div class="scope-copy"><p>Takecheck reads LeRobot v3 datasets with DROID camera views and arm movement data. It scores supported single-object placement tasks and marks unclear outcomes for review.</p><a id="scope-action" class="text-action" href="workspace.html#import">Analyze your recordings <span aria-hidden="true">→</span></a></div>
+      <div><p class="eyeline subdued">Dataset support</p><h2 id="scope-title">Have Franka recordings?</h2></div>
+      <div class="scope-copy"><p><span id="support-intro">Try the Franka sample or score your own placements.</span> The app accepts LeRobot v3 datasets with two external cameras, a wrist camera and recorded arm movements in the DROID format.</p><a id="scope-action" class="text-action" href="workspace.html#import">Choose a dataset <span aria-hidden="true">→</span></a></div>
     </section>
   </main>
   <footer>
     <div class="wrap foot">
-      <a class="wordmark" href="index.html" aria-label="Takecheck home"><span class="mark" aria-hidden="true"><i></i></span>Takecheck</a>
+      <a class="wordmark" href="index.html" aria-label="RoboSift home"><span class="mark" aria-hidden="true"><i></i></span>RoboSift</a>
       <div class="foot-links"><a href="https://huggingface.co/datasets/lerobot/droid_100" target="_blank" rel="noreferrer">DROID-100 ↗</a><details><summary>Image credits</summary><p>Arm photograph adapted from <a href="https://commons.wikimedia.org/wiki/File:Franka_Emika2.jpg">Franka Emika2 by Ims</a>. Cropped, background removed and toned. This adaptation is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Recording from <a href="https://droid-dataset.github.io/">DROID by Khazatsky et al.</a>, segmented and re-encoded under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details></div>
     </div>
   </footer>

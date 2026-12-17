@@ -20,3 +20,9 @@ site/reports/*
 .hf_token
 uploads/
 exports/
+
+# Private live-scoring budget and transaction journals
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

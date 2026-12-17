@@ -1,0 +1,18 @@
+services:
+  workspace:
+    build: .
+    ports:
+      - "127.0.0.1:8766:8766"
+    volumes:
+      - training-state:/state
+    environment:
+      PORT: "8766"
+      OPENAI_API_KEY: ${ROBOSIFT_OPENAI_API_KEY:-}
+      ROBOSIFT_BUDGET_USD: ${ROBOSIFT_BUDGET_USD:-}
+      ROBOSIFT_PUBLIC_ORIGIN: ${ROBOSIFT_PUBLIC_ORIGIN:-}
+      ROBOSIFT_OWNER_PASSWORD: ${ROBOSIFT_OWNER_PASSWORD:-}
+    restart: unless-stopped
+
+volumes:
+  training-state:
+    name: ${ROBOSIFT_STATE_VOLUME:-robosift-training-state}
