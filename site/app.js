@@ -78,8 +78,9 @@ function renderFilters(){
   const target=$('filters');target.replaceChildren();
   const labels=['All','Excellent','Good','Bad','Review','Unscored'];
   const counts={};all().forEach(r=>counts[r.label]=(counts[r.label]||0)+1);
-  labels.filter(v=>v==='All'||counts[v]||filter===v).forEach(v=>{
-    const b=el('button',v);b.classList.toggle('selected',filter===v);
+  labels.forEach(v=>{
+    const count = v==='All' ? report.episodes.length : counts[v] || 0;
+    const b=el('button',v+' ('+count+')');b.classList.toggle('selected',filter===v);
     b.setAttribute('aria-pressed',filter===v);
     b.onclick=()=>{filter=v;page=0;renderFilters();renderRows();};target.append(b);
   });
@@ -107,7 +108,19 @@ function renderRows(){
     const rating=el('td');rating.append(pill(r.label,true));tr.append(rating,el('td',r.score??'—'),el('td','↗'));
     tr.onclick=()=>showEpisode(r.id,true);body.append(tr);
   }
-  if(!list.length){const row=el('tr'),cell=el('td','No episodes match these filters.','empty-row');cell.colSpan=6;row.append(cell);body.append(row);}
+  if (!list.length) {
+    const row=el('tr'), cell=el('td','No episodes match these filters.','empty-row');
+    cell.colSpan=6;
+    if (filter==='Bad' && !all().some(episode=>episode.label==='Bad')) {
+      cell.textContent='No episodes in this report currently have a Bad rating.';
+      if (report.repo==='lerobot/droid_100') {
+        const example=el('button','Watch the interrupted test clip','secondary');
+        example.onclick=()=>$('compare-open').click();
+        cell.append(el('p','For a failure example, compare episode 060 with a copy cut short before pickup.'),example);
+      }
+    }
+    row.append(cell);body.append(row);
+  }
   $('range-label').textContent=list.length?`Showing ${start+1}–${Math.min(start+pageSize,list.length)} of ${list.length} episodes`:'0 episodes';
   $('page-prev').disabled=!page;$('page-next').disabled=start+pageSize>=list.length;
 }
