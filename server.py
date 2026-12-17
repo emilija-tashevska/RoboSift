@@ -163,11 +163,28 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.local_host():return self.send_error(403)
         origin=self.headers.get("Origin")
         if origin and origin!=self.local_origin():return self.send_error(403)
-        if self.path not in ("/api/upload", "/api/analyze", "/api/export"):
+        if self.path not in ("/api/upload", "/api/analyze", "/api/export", "/api/episode-score"):
             return self.send_error(404)
         try:
             size = int(self.headers.get("Content-Length", 0))
             kind = self.headers.get_content_type()
+            if self.path == "/api/episode-score":
+                if origin != self.local_origin() or kind != "application/json" or not 0 < size <= 2_000_000:
+                    return self.json_reply(400, {"message": "Invalid scoring request."})
+                data = json.loads(self.rfile.read(size))
+                task, sheets = data["task"], data["sheets"]
+                if (not isinstance(task, str) or not task.strip() or len(task) > 400
+                        or not isinstance(sheets, list) or len(sheets) != 3
+                        or not all(isinstance(s, str) and re.fullmatch(r"data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+=*", s) for s in sheets)):
+                    raise ValueError("Provide the placement and three camera samples.")
+                rubric = json.loads((Path(__file__).parent / "hosting/rubric.json").read_text())
+                content = [{"type": "text", "text": rubric}, {"type": "text", "text": json.dumps({"task": task})}]
+                content.extend({"type": "image_url", "image_url": {"url": sheet, "detail": "high"}} for sheet in sheets)
+                try:
+                    result = live_scoring.assess(content, live_scoring.MAX_OUTPUT_TOKENS)
+                except live_scoring.ScoringUnavailable as exc:
+                    return self.json_reply(503, {"message": str(exc)})
+                return self.json_reply(200, result)
             if self.path == "/api/upload":
                 if kind != "application/zip" or not 0 < size <= core.MAX_BYTES:
                     raise ValueError("Select a LeRobot dataset ZIP of up to 2 GB.")

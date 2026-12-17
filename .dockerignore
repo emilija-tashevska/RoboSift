@@ -32,3 +32,11 @@ site/reports/2527414c299d9e00/**
 !site/reports/2527414c299d9e00/ep-*.jpg
 !site/reports/2527414c299d9e00/ep-*.json
 !site/reports/2527414c299d9e00/report.json
+
+!hosting/
+hosting/**
+!hosting/rubric.json
+!site/browser-import.js
+!site/episode-score.js
+!site/vendor/
+!site/vendor/*
