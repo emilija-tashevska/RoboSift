@@ -1,6 +1,6 @@
 """Build the shareable, static DROID demonstration with only its public media."""
 import json
-import re
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -11,10 +11,16 @@ DIST = ROOT / "dist"
 def main():
     seed = (SOURCE / "seed.js").read_text()
     report = json.loads(seed.removeprefix("window.TAKECHECK_DEMO=").rstrip(";\n"))
-    if report["repo"] != "lerobot/droid_100" or not re.fullmatch("[0-9a-f]{16}", report["id"]):
+    repo, rev = "lerobot/droid_100", "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9"
+    ident = hashlib.sha256((repo + rev + report["version"]).encode()).hexdigest()[:16]
+    if (report["repo"], report["revision"], report["id"]) != (repo, rev, ident):
         raise ValueError("Expected the bundled public DROID report.")
     media_root = Path("reports") / report["id"]
-    files = {Path(p) for p in ("index.html", "app.css", "app.js", "seed.js", "comparison/control.js", "comparison/interrupted-c1.mp4")}
+    files = {Path(p) for p in (
+        "index.html", "home.css", "home.js", "assets/franka-arm.webp",
+        "workspace.html", "app.css", "app.js", "dataset-actions.css", "dataset-actions.js",
+        "seed.js", "comparison/control.js", "comparison/interrupted-c1.mp4",
+    )}
     for episode in report["episodes"]:
         paths = episode.get("views", []) + ([episode["poster"]] if episode.get("poster") else [])
         for name in paths:
@@ -29,7 +35,7 @@ def main():
     for path in sorted(files):
         dest = DIST / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if path == Path("index.html"):
+        if path.suffix == ".html":
             html = (SOURCE / path).read_text()
             dest.write_text(html.replace('<html lang="en">', '<html lang="en" data-hosting="static">'))
         else:

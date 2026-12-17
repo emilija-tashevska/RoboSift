@@ -5,6 +5,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import zipfile
 import subprocess
 import threading
 import time
@@ -15,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import analyzer as core
+import dataset_io
 
 jobs={}
 lock=threading.Lock()
@@ -48,20 +51,24 @@ def start_model():
 def publish(key, **state):
     with lock: jobs[key].update(state)
 
-def analyze_job(key, repo):
+def analyze_job(key, repo, upload=None):
     runner=None
     progress=lambda msg:publish(key,message=msg)
     try:
-        try: rev=core.revision(repo)
-        except (OSError, ValueError):
-            if repo!=core.DEMO_REPO:raise ValueError("Could not read this public dataset. Check the link and connection.")
-            rev=core.DEMO_REV
+        if upload:
+            rev, folder = upload
+        else:
+            try: rev=core.revision(repo)
+            except (OSError, ValueError):
+                if repo!=core.DEMO_REPO:raise ValueError("Could not read this public dataset. Check the link and connection.")
+                rev=core.DEMO_REV
         ident=core.hashlib.sha256((repo+rev+core.VERSION).encode()).hexdigest()[:16]
         report_path=core.SITE/"reports"/ident/"report.json"
         cached=report_path.is_file()
         if not cached:
             progress("Inspecting the recording format…")
-            folder=core.fetch_dataset(repo,rev,progress)
+            if not upload:
+                folder=core.fetch_dataset(repo,rev,progress)
             progress("Loading the local vision scorer…")
             runner=start_model()
             core.analyze(repo,rev,folder,progress)
@@ -76,6 +83,21 @@ def analyze_job(key, repo):
             try:runner.wait(timeout=15)
             except subprocess.TimeoutExpired:runner.kill()
 
+def export_job(key, report, selected, destination, token):
+    try:
+        folder = dataset_io.build_subset(report, selected, lambda msg: publish(key, message=msg))
+        download = "/api/exports/" + folder.name + ".zip"
+        publish(key, download=download)
+        hub_url = None
+        if destination:
+            publish(key, message="Uploading the selected recordings to a new private Hugging Face dataset…")
+            hub_url = dataset_io.publish_subset(folder, destination, token)
+        publish(key, status="done", message=f"{len(selected)} episodes exported.", url=hub_url)
+    except Exception as err:
+        message = str(err) if isinstance(err, ValueError) else "The export could not finish. Check the dataset, disk space and connection."
+        publish(key, status="error", message=message[:300])
+
+
 class Handler(SimpleHTTPRequestHandler):
     def json_reply(self,code,data):
         body=json.dumps(data).encode()
@@ -89,6 +111,19 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.local_host():return self.send_error(403)
         path=urlsplit(self.path).path
         if path=="/api/health":return self.json_reply(200,{"ready":True})
+        match = re.fullmatch(r"/api/exports/([a-f0-9]{64})\.zip", path)
+        if match:
+            file = core.CACHE / "exports" / match[1] / "takecheck-training.zip"
+            if not file.is_file():
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(file.stat().st_size))
+            self.send_header("Content-Disposition", 'attachment; filename="takecheck-training.zip"')
+            self.end_headers()
+            with file.open("rb") as stream:
+                shutil.copyfileobj(stream, self.wfile)
+            return
         if path.startswith("/api/jobs/"):
             with lock: job=dict(jobs.get(path.rsplit("/",1)[-1],{}))
             return self.json_reply(200 if job else 404,job or {"message":"Unknown analysis."})
@@ -97,24 +132,60 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.local_host():return self.send_error(403)
         origin=self.headers.get("Origin")
         if origin and origin!="http://"+self.headers["Host"]:return self.send_error(403)
-        if self.path!="/api/analyze":return self.send_error(404)
-        if self.headers.get_content_type()!="application/json":return self.json_reply(415,{"message":"A JSON dataset link is required."})
+        if self.path not in ("/api/upload", "/api/analyze", "/api/export"):
+            return self.send_error(404)
         try:
-            size=int(self.headers.get("Content-Length",0))
-            if not 0<size<=4096:raise ValueError("The dataset link is too long.")
-            repo=core.parse_repo(json.loads(self.rfile.read(size))["url"])
-        except (ValueError,TypeError,KeyError,AttributeError):
-            return self.json_reply(400,{"message":"Paste a Hugging Face dataset URL in the form https://huggingface.co/datasets/owner/name."})
-        with lock:
-            active=next((k for k,v in jobs.items() if v["status"]=="running"),None)
-            if active:
-                if jobs[active]["repo"]==repo:return self.json_reply(202,{"job":active})
-                return self.json_reply(409,{"message":"An analysis is running. Try again once it finishes."})
-            if len(jobs)>64:jobs.pop(next(iter(jobs)))
-            key=secrets.token_hex(10)
-            jobs[key]={"status":"running","repo":repo,"message":"Resolving the dataset revision…"}
-        threading.Thread(target=analyze_job,args=(key,repo),daemon=True).start()
-        self.json_reply(202,{"job":key})
+            size = int(self.headers.get("Content-Length", 0))
+            kind = self.headers.get_content_type()
+            if self.path == "/api/upload":
+                if kind != "application/zip" or not 0 < size <= core.MAX_BYTES:
+                    raise ValueError("Select a LeRobot dataset ZIP of up to 2 GB.")
+                repo = "upload"
+            else:
+                if kind != "application/json" or not 0 < size <= 200000:
+                    raise ValueError("Expected a valid dataset request.")
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):
+                    raise ValueError("Invalid request.")
+                if self.path == "/api/analyze":
+                    repo = core.parse_repo(data["url"])
+                else:
+                    report, selected = dataset_io.export_selection(data)
+                    destination = data.get("destination", "")
+                    if destination:
+                        destination = core.parse_repo(destination)
+                        if destination == report["repo"]:
+                            raise ValueError("Choose a new dataset name to preserve the original.")
+                    token = data.get("token", "")
+                    if not isinstance(token, str) or len(token) > 512:
+                        raise ValueError("Invalid access token.")
+                    repo = "export"
+            with lock:
+                for existing, job in jobs.items():
+                    if job["status"] == "running":
+                        if self.path == "/api/analyze" and job["repo"] == repo:
+                            return self.json_reply(202, {"job": existing})
+                        return self.json_reply(409, {"message": "A job is already running. Try again once it finishes."})
+                if len(jobs) >= 64:
+                    jobs.pop(next(iter(jobs)))
+                key = secrets.token_hex(10)
+                jobs[key] = {"status":"running", "repo":repo, "message":"Preparing the dataset…"}
+            if self.path == "/api/upload":
+                try:
+                    upload = dataset_io.read_upload(self.rfile, size)
+                except Exception:
+                    publish(key, status="error", message="Could not read the uploaded dataset.")
+                    raise
+                target, args = analyze_job, (key, "local:" + upload[0][:12], upload)
+            elif self.path == "/api/analyze":
+                target, args = analyze_job, (key, repo)
+            else:
+                target, args = export_job, (key, report, selected, destination, token)
+            threading.Thread(target=target, args=args, daemon=True).start()
+            return self.json_reply(202, {"job":key})
+        except (ValueError, TypeError, AttributeError, KeyError, OSError, RuntimeError, zipfile.BadZipFile) as err:
+            message = str(err) if isinstance(err, ValueError) else "Check the file contains a supported LeRobot dataset."
+            return self.json_reply(400, {"message": message[:240]})
     def list_directory(self,path):return self.send_error(404)
 
 if __name__=="__main__":

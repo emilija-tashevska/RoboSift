@@ -24,12 +24,23 @@ function notify(message){
 function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');
   report=data; overrides={};
-  try{overrides=JSON.parse(localStorage.getItem(storageKey())||'{}') || {};}catch{}
+  try {
+    let stored = localStorage.getItem(storageKey());
+    if (!stored && data.repo === 'lerobot/droid_100' && data.version === '1.2') {
+      const previous = localStorage.getItem('takecheck/v1/'+data.repo+'/'+data.revision+'/1.1');
+      if (previous) { localStorage.setItem(storageKey(),previous); stored=previous; }
+    }
+    overrides=JSON.parse(stored||'{}') || {};
+  }catch{}
   filter='All';page=0;$('search').value='';$('sort').value='best';
   const featured=[54,60,21,91].map(id=>report.episodes.find(r=>r.id===id && r.label==='Excellent' && r.views.length)).find(Boolean);
   currentId=(featured || report.episodes.find(r=>r.views.length) || report.episodes[0]).id;
   $('dataset-title').textContent=report.repo==='lerobot/droid_100'?'DROID-100':report.repo.split('/').pop();
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
+  if(report.repo.startsWith('local:')){
+    $('dataset-title').textContent='Uploaded dataset';
+    $('repo').removeAttribute('href');$('repo').textContent='Local upload';
+  }
   $('robot').textContent=report.robot;
   renderReport();showEpisode(currentId,false);
 }
@@ -96,6 +107,7 @@ function showEpisode(id,scroll){
   const r=read(id); currentId=id;camera=0;
   $('episode-index').textContent='Episode '+epId(id);
   $('task-title').textContent=r.task || 'Task instruction unavailable';
+  $('source-view').hidden=report.repo.startsWith('local:');
   $('source-view').href='https://huggingface.co/spaces/lerobot/visualize_dataset?path=/'+report.repo+'/episode_'+id;
   const {list,idx}=neighbors();
   $('previous').disabled=idx<=0;$('next').disabled=!list.length||idx>=list.length-1;
@@ -237,41 +249,4 @@ $('compare').addEventListener('close',()=>$('compare-grid').querySelectorAll('vi
 [$('guide-open'),$('guide-footer')].forEach(b=>b.onclick=()=>$('guide').showModal());
 document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
-document.querySelector('.brand').onclick=e=>{e.preventDefault();window.scrollTo({top:0});};
-document.querySelectorAll('.analyze-trigger').forEach(b=>b.onclick=()=>{if(!activeJob)$('import-status').textContent='';$('import').showModal();});
-$('use-example').onclick=()=>{$('dataset-url').value='https://huggingface.co/datasets/lerobot/droid_100';$('dataset-url').focus();};
-async function api(url,options){
-  const req=await fetch(url,options);
-  let data;try{data=await req.json();}catch{throw new Error('The local analysis service is unavailable. Open Start Takecheck to analyze a new dataset.');}
-  if(!req.ok)throw new Error(data.message||'The request could not be completed.');return data;
-}
-$('import-form').onsubmit=async e=>{
-  e.preventDefault();if(activeJob)return;
-  const url=$('dataset-url').value.trim(),status=$('import-status');
-  if(!/^(https:\/\/huggingface\.co\/datasets\/)?[\w-][\w.-]*\/[\w-][\w.-]*\/?$/.test(url)){status.textContent='Enter a Hugging Face dataset link or owner/dataset ID.';return;}
-  activeJob=true;$('import-submit').disabled=true;status.textContent='Reading the dataset…';
-  try{
-    if(location.protocol==='file:'){
-      if(!['lerobot/droid_100','https://huggingface.co/datasets/lerobot/droid_100'].includes(url.replace(/\/$/,'')))throw new Error('Open Start Takecheck on this Mac to analyze a new dataset.');
-      loadReport(window.TAKECHECK_DEMO);$('import').close();notify('Loaded the saved DROID-100 analysis.');return;
-    }
-    const job=await api('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
-    for(;;){
-      const update=await api('/api/jobs/'+job.job);status.textContent=update.message;
-      if(update.status==='error')throw new Error(update.message);
-      if(update.status==='done'){
-        const nextReport=await api(update.report);loadReport(nextReport);$('import').close();
-        notify(update.cached?'Loaded the saved analysis for this revision.':'Dataset analysis complete.');break;
-      }
-      await new Promise(done=>setTimeout(done,1100));
-    }
-  }catch(err){status.textContent=err.message||'Analysis could not be completed.';}
-  finally{activeJob=false;$('import-submit').disabled=false;}
-};
-if(document.documentElement.dataset.hosting==='static'){
-  const browse=document.querySelector('.analyze-trigger');
-  browse.textContent='Browse episodes ↓';
-  browse.onclick=()=>$('library').scrollIntoView({block:'start'});
-  $('import').remove();
-}
 loadReport(window.TAKECHECK_DEMO);

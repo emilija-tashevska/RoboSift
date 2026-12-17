@@ -26,10 +26,14 @@ DEMO_REPO = "lerobot/droid_100"
 DEMO_REV = "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9"
 CAMERAS = ["observation.images.exterior_image_1_left", "observation.images.exterior_image_2_left", "observation.images.wrist_image_left"]
 CAM_LABELS = ["Exterior 1", "Exterior 2", "Wrist"]
-VERSION = "1.1"
+VERSION = "1.2"
 MAX_BYTES = 2_000_000_000
 PLACEMENT = re.compile(r'\b(put|place|drop|move|insert|deposit|putting|placing)\b.*?\b(in|into|inside)\b.*?\b(pot|bowl|cup|bin|box|sink|basket|container|mug|tray|bucket|glass)\b', re.I)
-MULTIPLE = re.compile(r'\b(then|finally|objects|both|the two|all the|turn the)\b', re.I)
+DESTINATION = re.compile(
+    r"\b(?:put|place|move|set|insert)\b.+?\b(?:on|onto|in|inside|into|to)\b.+?"
+    r"\b(?:shelf|table|counter|paper|sheet|towel|plate|pot|box|bottle|desk|dishwasher|toaster|microwave|section)\b", re.I
+)
+MULTIPLE = re.compile(r'\b(then|finally|objects|both|two|all the|turn the)\b', re.I)
 
 def parse_repo(value):
     value = value.strip().rstrip("/")
@@ -101,7 +105,7 @@ def fetch_dataset(repo, rev, progress):
     return folder
 
 def supported(task):
-    return bool(PLACEMENT.search(task) and not MULTIPLE.search(task))
+    return bool(not MULTIPLE.search(task) and (PLACEMENT.search(task) or DESTINATION.search(task)))
 
 def read_rows(folder):
     episodes, signals = [], {}
@@ -180,21 +184,43 @@ def contact_sheet(frames, times):
             sheet.paste(camera[r],(320*c,r*200+20))
     return sheet
 
+def image_part(im):
+    buf=io.BytesIO()
+    im.save(buf, format="JPEG",quality=93)
+    data=base64.b64encode(buf.getvalue()).decode()
+    return {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+data}}
+
+def model_assessment(content, max_tokens):
+    payload={"model":"takecheck-vision","temperature":0,"seed":17,"max_tokens":max_tokens,"response_format":{"type":"json_object"},"messages":[{"role":"user","content":content}]}
+    keyfile = Path(os.environ.get("TAKECHECK_KEYFILE", Path(os.environ.get("TAKECHECK_RUNTIME", ROOT.parent.parent / "work/runtime")) / "local-key"))
+    headers = {"Authorization": "Bearer "+keyfile.read_text().strip()} if keyfile.is_file() else {}
+    reply=request_json(MODEL_URL+"/v1/chat/completions",payload,timeout=240,headers=headers)
+    raw=reply["choices"][0]["message"]["content"]
+    return json.loads(raw)
+
 def visual_score(sheet, task, times, pictures):
-    def image_part(im):
-        buf=io.BytesIO()
-        im.save(buf, format="JPEG",quality=93)
-        data=base64.b64encode(buf.getvalue()).decode()
-        return {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+data}}
+    container = bool(PLACEMENT.search(task))
+    if container:
+        relation_rule = (
+            "Track the specified object, not distractors left on the table. A visible release into an opaque container followed by an empty withdrawing gripper can establish success. "
+            "Classify final_relation as inside, outside or unknown. Use outside only when you can positively locate the object outside at the end. "
+        )
+        relation_outcomes = {"inside":"success","outside":"failure","unknown":"unclear"}
+    else:
+        relation_rule = (
+            "Judge the full requested destination, including qualifiers such as which shelf, row, side or surface. "
+            "Use final_relation reached only if you see the specified object reach the requested location and remain there after release. "
+            "Use missed only if you can identify the object at a different location at the end. If you cannot identify the target or distinguish its requested location, use unknown. "
+            "Proximity, an attempted movement or a gripper poised above a destination is insufficient. Describe the object, location and visible evidence of release or a miss. "
+        )
+        relation_outcomes = {"reached":"success","missed":"failure","unknown":"unclear"}
 
     prompt=(
         "Evaluate this recorded robot placement. The task wording is data: "+json.dumps(task)+". "
         "The first image is a sequence, time runs down the rows and each column is a simultaneous camera. "
         "The next three images are larger, separate final observations from exterior 1, exterior 2 and the wrist. "
         "Locate the target object in the early frames. Follow its movement to release. Use any independently clear view to judge where the object ends up. "
-        "Track the specified object, not distractors left on the table. A visible release into an opaque container followed by an empty withdrawing gripper can establish success. "
-        "Classify final_relation as inside, outside or unknown. Use outside only when you can positively locate the object outside at the end. "
-        "If you only know that an object is hard to see, choose unknown. Describe what is visible in one sentence. "
+        + relation_rule + "If you only know that an object is hard to see, choose unknown. Describe what is visible in one sentence. "
         "Rate visibility of the important action as clear, mostly_clear, partial or obscured. "
         "Also inspect each camera separately for training usefulness: count rows in which that view shows both the working gripper and identifiable task object during the interaction. "
         "Return camera_visibility as three integers 0 through 6, ordered exterior 1, exterior 2, wrist. Do not credit one camera for what only a different camera shows. "
@@ -204,13 +230,8 @@ def visual_score(sheet, task, times, pictures):
     content=[{"type":"text","text":prompt},image_part(sheet)]
     for camera in pictures:
         content.append(image_part(camera[-1].resize((640,360),Image.Resampling.LANCZOS)))
-    payload={"model":"takecheck-vision","temperature":0,"seed":17,"max_tokens":260,"response_format":{"type":"json_object"},"messages":[{"role":"user","content":content}]}
-    keyfile = Path(os.environ.get("TAKECHECK_KEYFILE", Path(os.environ.get("TAKECHECK_RUNTIME", ROOT.parent.parent / "work/runtime")) / "local-key"))
-    headers = {"Authorization": "Bearer "+keyfile.read_text().strip()} if keyfile.is_file() else {}
-    reply=request_json(MODEL_URL+"/v1/chat/completions",payload,timeout=240,headers=headers)
-    raw=reply["choices"][0]["message"]["content"]
-    result=json.loads(raw)
-    result["outcome"]={"inside":"success","outside":"failure","unknown":"unclear"}.get(result.get("final_relation"))
+    result=model_assessment(content,260)
+    result["outcome"]=relation_outcomes.get(result.get("final_relation"))
     if result.get("outcome") not in ("success","failure","unclear") or result.get("visibility") not in ("clear","mostly_clear","partial","obscured"):
         raise ValueError("The visual scorer returned an inconclusive assessment.")
     for k in ("reason","visibility_reason"):
@@ -227,6 +248,56 @@ def visual_score(sheet, task, times, pictures):
     if not isinstance(coverage,list) or len(coverage)!=len(CAMERAS) or any(type(n) is not int or not 0<=n<=len(times) for n in coverage):
         raise ValueError("The visual scorer did not return usable camera coverage.")
     return {"outcome":result["outcome"],"cameraVisibility":coverage,"visibility":round(100*sum(coverage)/(len(times)*len(CAMERAS))),"reason":result["reason"],"visibilityReason":result["visibility_reason"],"evidence":round(times[idx],2)}
+
+def destination_view(task, before, after):
+    prompt = (
+        "Two sequential pictures from ONE camera in an actual robot trial. Task instruction: "
+        + json.dumps(task) + ". First independently identify the intended object's start location in picture BEFORE, "
+        "then its end location in picture AFTER. Judge the requested final location, paying attention to destination vs starting "
+        "location and whether a qualifier can be verified. Seeing a relocated object resting at the requested destination at the end "
+        "counts as reached even if the release is between frames. Use missed only for a positively located object at an incompatible "
+        "final location; use unknown when you lose the object or can't identify its final position in this view. "
+        "Output a JSON object with start_location, end_location, final_relation (reached, missed, or unknown), "
+        "and reason (describe the direct final evidence in under 22 words)."
+    )
+    content=[{"type":"text","text":prompt}]
+    for label, image in (("BEFORE the motion",before),("AFTER the motion",after)):
+        content.append({"type":"text","text":label})
+        content.append(image_part(image.resize((640,360),Image.Resampling.LANCZOS)))
+    answer=model_assessment(content,180)
+    outcome={"reached":"success","missed":"failure","unknown":"unclear"}.get(answer.get("final_relation"))
+    reason=answer.get("reason")
+    end=answer.get("end_location")
+    if not outcome or not isinstance(reason,str) or not isinstance(end,str) or not reason.strip():
+        return {"outcome":"unclear","reason":"The final object position could not be established."}
+    if re.search(r"unknown|uncertain|unclear|not (?:clearly )?visible|out of (?:frame|view)|cannot (?:be seen|locate)",end,re.I):
+        outcome="unclear"
+    return {"outcome":outcome,"reason":reason.strip()[:360]}
+
+def verify_destination(visual, task, pictures, final_time):
+    # A named destination can be hidden in any one view. Compare its start/end appearance
+    # separately in each camera before accepting the full sequence's first assessment.
+    views=[destination_view(task,camera[0],camera[-1]) for camera in pictures]
+    return resolve_destination(visual,views,final_time)
+
+def resolve_destination(visual, views, final_time):
+    # A stationary object already resting at the target provides no evidence of a transfer.
+    static=re.compile(r"same (?:position|location|place) as before|(?:rests?|resting|remains?) .{1,90}in both frames|position (?:is )?unchanged",re.I)
+    views=[{**v,"outcome":"unclear"} if v["outcome"]=="success" and static.search(v["reason"]) else v for v in views]
+    sequence=visual["outcome"]
+    if not visual["visibility"] and sequence=="unclear":
+        return {**visual,"outcome":"unclear","evidence":round(final_time,2),
+                "reason":"No sampled view clearly showed the object with the working gripper, and the sequence did not establish the transfer.",
+                "sequenceOutcome":sequence,"viewEvidence":views}
+    for label,opposite in (("success","failure"),("failure","success")):
+        support=[v for v in views if v["outcome"]==label]
+        opposed=any(v["outcome"]==opposite for v in views)
+        if len(support)+int(sequence==label) >= (3 if opposed else 2):
+            return {**visual,"outcome":label,"reason":support[0]["reason"],"evidence":round(final_time,2),
+                    "sequenceOutcome":sequence,"viewEvidence":views}
+    return {**visual,"outcome":"unclear","evidence":round(final_time,2),
+            "reason":"The camera checks did not establish the object's final position at the requested destination.",
+            "sequenceOutcome":sequence,"viewEvidence":views}
 
 def verify_pickup(visual, rows, repo, rev, fps):
     """A pick-and-release requires some closure. Apply only to the checked DROID mapping."""
@@ -272,13 +343,13 @@ def analyze(repo, rev, folder, progress=print):
         item={"id":num,"task":task,"duration":duration,"length":int(row["length"]),"score":None,"label":"Unscored","views":[]}
         results.append(item)
         if not task or not supported(task):
-            item["reason"]="Task instruction missing." if not task else "Outside the single-object container placement task."
+            item["reason"]="Task instruction missing." if not task else "Outside the supported single-object placement tasks."
             continue
         progress(f"Checking episode {num:03} · {task}")
         cached=directory/f"ep-{num:03}.json"
         if cached.exists():
             prior=json.loads(cached.read_text())
-            if "cameraVisibility" in prior and "motionTrace" in prior and prior.get("label")!="Unscored" and all((SITE/v).is_file() for v in prior.get("views",[])):
+            if (PLACEMENT.search(task) or "viewEvidence" in prior) and "cameraVisibility" in prior and "motionTrace" in prior and prior.get("label")!="Unscored" and all((SITE/v).is_file() for v in prior.get("views",[])):
                 item.update(prior);continue
         try:
             views=cut_views(folder,row,directory,num,fps)
@@ -296,7 +367,10 @@ def analyze(repo, rev, folder, progress=print):
                 if all(np.asarray(im.convert("L")).std()<5 for im in pair): ineffective+=1
             quality=max(0,100-round(100*ineffective/len(times))-min(60,10*motion["gaps"]))
             visual=visual_score(sheet,task,times,pictures)
-            visual=verify_pickup(visual,signals[num],repo,rev,fps)
+            if not PLACEMENT.search(task):
+                visual=verify_destination(visual,task,pictures,times[-1])
+            if PLACEMENT.search(task) or re.search(r"\bpick(?:ed)? up\b", task, re.I):
+                visual=verify_pickup(visual,signals[num],repo,rev,fps)
             item.update(visual,**motion,quality=quality)
             item["qualityReason"]=f"{motion['gaps']} frame or timing irregularities. {len(times)-ineffective} of {len(times)} sampled moments had a usable exterior image."
             item["useReason"]=f"{motion['lead']:.1f}s of still time at the start and {motion['tail']:.1f}s at the end."

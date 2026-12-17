@@ -10,4 +10,13 @@ __pycache__/
 local-key
 dist/
 site/reports/*
-!site/reports/8a7af28b65db2b80/
+!site/reports/2527414c299d9e00/
+
+# Local training data and credentials
+*.zip
+*.pem
+*.key
+*.safetensors
+.hf_token
+uploads/
+exports/

@@ -1,10 +1,10 @@
 # Takecheck
 
-Takecheck scores Franka Panda demonstration recordings to help you choose episodes for fine-tuning.
+Takecheck scores recordings of a Franka Panda robot performing tasks. It checks whether the task finished, whether the action stayed visible, how the robot used its time and whether the recording is intact. Use the strongest episodes to build a training dataset.
 
 ## Open the app
 
-On this Mac, double-click **Start Takecheck.command**. The app opens at [127.0.0.1:8765](http://127.0.0.1:8765/). The DROID-100 analysis and its replay clips are saved locally. You can also open **site/index.html** directly to present the saved report offline. New dataset imports use the local app.
+On this Mac, double-click **Start Takecheck.command**. The app opens at [127.0.0.1:8765](http://127.0.0.1:8765/). The DROID-100 analysis and its replay clips are saved locally. You can also open **site/index.html** directly to present the homepage and saved report offline. Choose **Open workspace** to explore the episodes. New dataset imports use the local app.
 
 ## A one-minute demo
 
@@ -12,26 +12,42 @@ On this Mac, double-click **Start Takecheck.command**. The app opens at [127.0.0
 2. Click the timestamp beside **Completion evidence** to inspect the model’s judgment. The movement trace also lets you seek.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
-5. Select **Export shortlist** to save the Good and Excellent episode IDs, their scores, and the exact source dataset revision.
+5. Select **Export shortlist** to save Good and Excellent episode IDs and their scores. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.
 
 ## Import and scoring
 
-Paste a public Hugging Face dataset link into **Analyze dataset**. The importer resolves the source revision, validates the DROID LeRobot v3 schema, reads episode metadata and arm signals, and cuts synchronized camera clips using each episode’s offsets. A repeat import of the same revision loads its saved report. This build accepts up to 500 episodes and 2 GB of source files.
+Choose **Analyze a dataset** on the homepage. Paste a public Hugging Face dataset link or upload a ZIP containing a LeRobot dataset’s `meta/`, `data/` and `videos/` folders. Uploads stay on the computer running Takecheck until you choose a Hugging Face export. The importer resolves the source revision, validates the DROID LeRobot v3 schema, reads episode metadata and arm signals, and cuts synchronized camera clips using each episode’s offsets. A repeat import of the same revision loads its saved report. This build accepts up to 500 episodes and 2 GB of source files.
 
-The first supported task is placing a single object into a container. The report includes every source episode and gives a reason for each one outside coverage. The app counts leading and trailing still time from recorded arm state and checks continuity and sampled images for recording quality. A local Qwen3-VL 4B model reads six moments across three cameras plus larger final camera observations. It estimates the final object position and the proportion of sampled views showing both the gripper and the task object. For the pinned DROID-100 source, a gripper that stayed fully open throughout a continuous recording rules out a completed pick-and-release. The source-specific check uses the seventh state channel, verified against the wrist view at pickup and release. A clear miss gets Bad. An obscured outcome can receive Review.
+Supported tasks include putting a single object in a container or placing it at a named destination such as a table or shelf. The report includes every source episode and gives a reason for each one outside coverage. The app counts leading and trailing still time from recorded arm state and checks continuity and sampled images for recording quality. A local Qwen3-VL 4B model reads six moments across three cameras plus larger final camera observations. It estimates the final object position and the proportion of sampled views showing both the gripper and the task object. For the pinned DROID-100 source, a gripper that stayed fully open throughout a continuous recording rules out a completed pick-and-release. The source-specific check uses the seventh state channel, verified against the wrist view at pickup and release. A clear miss gets Bad. An obscured outcome can receive Review.
 
 Task completion contributes 50%, visibility 25%, use of time 15%, and recording quality 10%. Excellent begins at 85, Good at 50, and a failed task is capped at 49. These are prototype weights. The scores estimate usefulness from the recorded evidence. Downstream training performance has yet to be evaluated.
+
+## Export a training dataset
+
+**Export training data** selects the Good and Excellent episodes, including any reviewer corrections. Download a standalone LeRobot v3 ZIP or enter a new Hugging Face dataset name such as `your-account/clean-placements`. The export includes selected camera frames in lossless H.264, actions, observations, task instructions and dataset statistics. The `takecheck-selection.json` file maps the new episode IDs to the originals and records the scores. Cleaning here means selecting complete episodes. Timing and visibility affect each score.
+
+To publish automatically, enable **Send Good and Excellent episodes to Hugging Face after scoring** when importing. Takecheck creates a **new private dataset** under the chosen name. Provide a Hugging Face write token in the local dialog or use `hf auth login` in the same environment as the app. A token entered in the dialog stays in memory for that upload. Use an unused destination name. If the upload fails after repository creation, the local ZIP remains available. Retry the same selection and destination to continue if its private revision is unchanged.
 
 ## Runtime
 
 The browser interface uses local HTML, CSS, JavaScript and H.264 clips. The local service uses Python, NumPy, Pillow, PyArrow, ffmpeg and llama.cpp. On this Mac the isolated Python environment, model and source cache sit in the workspace’s work folder. An imported clip is sent only to the local vision service.
 
-For a separate installation, create a Python environment with the packages in requirements.txt and install ffmpeg. Set TAKECHECK_PYTHON to the environment’s Python executable. The launcher uses TAKECHECK_RUNTIME for the local model directory when set. Place the llama.cpp executable and its libraries in a llama subfolder of that directory, alongside the parent directory’s Qwen3VL-4B-Instruct-Q4_K_M.gguf and mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf files. Set TAKECHECK_CACHE for a custom dataset cache.
+For a separate installation, use Python 3.9 or later and install ffmpeg with ffprobe. From the checkout, run:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+export TAKECHECK_PYTHON="$PWD/.venv/bin/python"
+export TAKECHECK_RUNTIME="$PWD/.runtime"
+export TAKECHECK_CACHE="$PWD/.cache"
+```
+
+Run `"$TAKECHECK_PYTHON" server.py --open` to open the app. The bundled report, shortlist export, and training dataset export from a public source can be used before installing the vision model. New analysis requires the model. The launcher uses TAKECHECK_RUNTIME for the local model directory when set. Place the llama.cpp executable and its libraries in a llama subfolder of that directory, alongside the parent directory’s Qwen3VL-4B-Instruct-Q4_K_M.gguf and mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf files. Set TAKECHECK_CACHE for a custom dataset cache.
 
 The camera footage is from DROID by Khazatsky et al. and the LeRobot DROID-100 release. The comparison clip is a shortened excerpt of episode 60. [DROID project](https://droid-dataset.github.io/) · [DROID-100](https://huggingface.co/datasets/lerobot/droid_100) · [Vision model](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
 
 ## Build the hosted demo
 
-Run `python3 build_site.py` to prepare the static site in `dist/`. It includes the bundled DROID-100 report, three camera views, comparison clips, browser-local corrections, and shortlist export. The live importer and vision model run in the local Python app.
+Run `python3 build_site.py` to prepare the static site in `dist/`. It includes the bundled DROID-100 report, three camera views, comparison clips, browser-local corrections, and shortlist export. The hosted site opens on the product homepage. Dataset ZIP uploads, fresh scoring and Hugging Face publishing run in the local Python app.
 
 The underlying DROID recordings are by Khazatsky et al. and distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Takecheck segments and re-encodes the recordings and shortens a copy of episode 60 for comparison. [Original dataset and authors](https://droid-dataset.github.io/)

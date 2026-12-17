@@ -1,30 +1,90 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f7f2"><title>Takecheck — Robot demonstration review</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23c7f274'/%3E%3Cpath d='m9 19 7 7 15-16' fill='none' stroke='%2320271e' stroke-width='5'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css"><script defer src="seed.js"></script><script defer src="comparison/control.js"></script><script defer src="app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f6ee">
+  <meta name="description" content="Takecheck scores robot demonstrations and helps you export the strongest examples to Hugging Face for training. Explore real Franka arm recordings from DROID.">
+  <title>Takecheck · Find the right recordings for robot training</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23c7f274'/%3E%3Cpath d='m9 19 7 7 15-16' fill='none' stroke='%2320271e' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="home.css">
+  <script defer src="seed.js"></script>
+  <script defer src="home.js"></script>
 </head>
 <body>
-<header class="top"><div class="nav-wrap"><a class="brand" href="#" aria-label="Takecheck home"><span class="brand-icon" aria-hidden="true"><i></i><b></b></span>Takecheck</a><nav aria-label="Main navigation"><a class="active" href="#workspace">Workspace</a><button id="compare-open">Compare takes</button><button id="guide-open">Scoring guide</button></nav><button class="primary analyze-trigger"><span aria-hidden="true">＋</span> Analyze dataset</button></div></header>
-<main id="workspace">
-<section class="heading"><div class="head-left"><div class="eyebrow"><span class="live-dot"></span> Dataset report</div><h1 id="dataset-title">DROID-100</h1><div class="dataset-meta"><a id="repo" target="_blank" rel="noreferrer"></a><i></i><span id="robot"></span><i></i><span id="camera-count">3 cameras</span></div></div>
-<div class="coverage"><div class="cover-top"><span class="subhead">Analysis coverage</span><span id="coverage-num"></span></div><div class="segment-bar" id="coverage-bar"></div><div id="coverage-key" class="cover-key"></div></div></section>
-<section class="inspector" id="inspector" aria-label="Selected episode">
-<div class="player-card"><div class="player-head"><div><div class="eyebrow light"><span class="small-frame"></span><span id="episode-index"></span></div><h2 id="task-title"></h2></div><div class="step"><button id="previous" title="Previous assessed episode" aria-label="Previous assessed episode">‹</button><button id="next" title="Next assessed episode" aria-label="Next assessed episode">›</button></div></div>
-<div class="screen" id="screen"><video id="video" playsinline preload="metadata" tabindex="0" aria-label="Selected episode recording"></video><button id="big-play" class="big-play" aria-label="Play recording"><span></span></button><div id="video-empty" class="video-empty" hidden><p id="empty-reason"></p><a id="source-view" target="_blank" rel="noreferrer">Open source recording ↗</a></div><span class="camera-tag" id="camera-tag"></span></div>
-<div class="player-controls"><button id="play" class="play" aria-label="Play recording">▶</button><span class="time" id="time">0:00 / 0:00</span><input id="scrubber" type="range" min="0" max="1000" value="0" step="1" aria-label="Playback position"><button id="expand" title="Full screen" aria-label="Full screen">⛶</button></div>
-<div class="views"><span class="mono">Camera</span><div id="camera-tabs" class="camera-tabs" aria-label="Camera view"></div></div></div>
-<aside class="score-card"><div class="score-top"><span class="eyebrow">Episode assessment</span><span id="assessment-source" class="source-pill">Automatic</span></div><div class="score-line"><div><span id="score"></span><span class="out-of" id="out-of"> / 100</span></div><span id="verdict"></span></div><div class="criteria" id="criteria"></div><div class="evidence"><div class="evidence-title"><span class="subhead">Completion evidence</span><button id="seek-evidence"></button></div><p id="evidence-reason"></p></div><div class="motion-panel" id="motion-panel"><div class="evidence-title"><span class="subhead">Recorded movement</span><span class="motion-hint">Click to seek</span></div><canvas id="motion-chart" tabindex="0" role="slider" aria-label="Seek along recorded movement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas></div><button id="correct" class="subtle">Review assessment <span>↗</span></button></aside>
-</section>
-<section class="library" id="library"><div class="library-heading"><div><h2>Episode library <span id="episode-count"></span></h2></div><button id="export" class="secondary"><span aria-hidden="true">↓</span> Export shortlist</button></div><div class="tools"><div class="filter-group" id="filters" aria-label="Filter by assessment"></div><div class="table-tools"><label class="search"><span aria-hidden="true">⌕</span><input id="search" placeholder="Search episodes" aria-label="Search episodes"></label><select id="sort" aria-label="Sort episodes"><option value="best">Highest score</option><option value="worst">Lowest score</option><option value="id">Episode ID</option></select></div></div>
-<div class="table-wrap"><table><thead><tr><th>Episode</th><th>Task instruction</th><th>Duration</th><th>Rating</th><th>Score</th><th aria-label="Open"></th></tr></thead><tbody id="rows"></tbody></table></div>
-<div class="pager"><span id="range-label"></span><div><button id="page-prev" aria-label="Previous page">‹</button><button id="page-next" aria-label="Next page">›</button></div></div></section>
-<footer><span class="foot-brand">Takecheck</span><span>Robot demonstration review</span><button id="guide-footer">Scoring guide</button><a id="data-credit" href="https://droid-dataset.github.io/" target="_blank" rel="noreferrer">DROID dataset ↗</a></footer>
-</main>
-<dialog id="compare"><div class="dialog-head"><div class="eyebrow">Scoring comparison</div><button class="x" aria-label="Close">×</button></div><h2>Same task, two endings.</h2><p>Episode 060 asks the Franka to place a green block in a bowl. The second clip is a deliberately shortened copy that ends before pickup. Both pass through the same scorer.</p><div class="compare-grid" id="compare-grid"></div><p class="fine">Only the original recording belongs to the dataset and its training shortlist.</p></dialog>
-<dialog id="guide"><div class="dialog-head"><div class="eyebrow">Scoring guide</div><button class="x" aria-label="Close">×</button></div><h2>What makes a good take?</h2><p>Takecheck reviews single-object container placements filmed with the DROID Franka camera setup.</p><div class="guide-rules"><p><b>50% · Task completion</b>Did the object end up in the intended container after release?</p><p><b>25% · Visibility</b>Across six sampled moments and three cameras, how often could the scorer identify the object and working gripper?</p><p><b>15% · Use of time</b>How much of the recording remains after leading and trailing still time?</p><p><b>10% · Recording quality</b>Are recorded timestamps and frame indices continuous, and are sampled exterior views usable?</p></div><p><strong>Excellent</strong> 85–100 · <strong>Good</strong> 50–84 · <strong>Bad</strong> 0–49. A visible failure caps the score at 49. An unclear outcome gets <strong>Review</strong> until resolved.</p><p class="fine">A local vision model assesses sampled camera frames. Timing comes from the arm trace. For the pinned DROID-100 recordings, an all-open gripper trace rules out a completed pickup. Edits are saved in this browser. DROID footage by Khazatsky et al., licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Clips have been segmented and re-encoded for replay.</p><a href="https://droid-dataset.github.io/" target="_blank" rel="noreferrer">DROID project ↗</a></dialog>
-<dialog id="import"><div class="dialog-head"><div class="eyebrow">New analysis</div><button class="x" aria-label="Close">×</button></div><h2>Analyze a dataset</h2><p>Paste a public Hugging Face dataset link. Takecheck looks for single-object placements in DROID-format Franka recordings.</p><form id="import-form"><label for="dataset-url">Dataset link</label><input id="dataset-url" required placeholder="https://huggingface.co/datasets/owner/dataset"><button type="button" class="sample-link" id="use-example">Use DROID-100 example ↗</button><p class="status" id="import-status" role="status"></p><button class="primary" id="import-submit" type="submit">Analyze dataset <span>→</span></button></form></dialog>
-<dialog id="edit"><div class="dialog-head"><div class="eyebrow">Reviewer correction</div><button class="x" aria-label="Close">×</button></div><h2>Review assessment</h2><p id="edit-subtitle"></p><form id="edit-form"><label for="outcome-input">Task outcome</label><select id="outcome-input"><option value="success">Success · object placed</option><option value="failure">Failure · placement missed</option><option value="unclear">Unclear · needs review</option></select><div class="edit-metrics" id="edit-metrics"></div><label for="edit-note">Reviewer note <small>(optional)</small></label><textarea id="edit-note" rows="2" maxlength="300" placeholder="What did you see?"></textarea><div class="edit-actions"><button class="subtle" type="button" id="reset-review">Restore automatic</button><button class="primary" type="submit">Save correction</button></div></form></dialog>
-<div id="toast" role="status" hidden></div>
-</body></html>
+  <a href="#main" class="skip">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <a class="wordmark" href="index.html" aria-label="Takecheck home"><span class="mark" aria-hidden="true"><i></i></span>Takecheck</a>
+      <nav aria-label="Main navigation"><a href="#workflow">How it works</a><a href="#scoring">Scoring</a></nav>
+      <a class="open-workspace" href="workspace.html">Open workspace <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="eyeline"><span class="signal" aria-hidden="true"><i></i><i></i><i></i></span>Robot training data</p>
+        <h1 id="headline"><span>Train robots on</span><br><em>better takes.</em></h1>
+        <p class="intro">Robots learn from the examples you give them. Takecheck scores your recordings and picks out the strongest demonstrations to send to Hugging Face for training.</p>
+        <div class="actions">
+          <a class="button primary" id="main-action" href="workspace.html#import">Analyze a dataset <span aria-hidden="true">→</span></a>
+          <a class="text-action" href="#scoring"><span class="little-play" aria-hidden="true"></span> See a scored take</a>
+        </div>
+      </div>
+      <figure class="arm-plate">
+        <div class="plate-baseline" aria-hidden="true"></div>
+        <div class="target" aria-hidden="true"></div><div class="target inner" aria-hidden="true"></div>
+        <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+        <img class="arm" src="assets/franka-arm.webp" alt="A Franka research arm, with its gripper extended above the work surface." width="699" height="594" fetchpriority="high">
+        <figcaption><span class="plate-key"><i aria-hidden="true"></i>Supported hardware</span><span>Franka Panda</span></figcaption>
+      </figure>
+    </section>
+
+    <section id="workflow" class="workflow" aria-labelledby="workflow-title">
+      <div class="wrap">
+        <p class="eyeline subdued">How it works</p>
+        <h2 id="workflow-title">From recordings to a training set.</h2>
+        <ol class="steps">
+          <li><span class="step-index" aria-hidden="true">01</span><div><h3>Bring your data</h3><p>In the local app, upload a zipped dataset or paste a Hugging Face dataset link. Start with DROID-format recordings from a Franka Panda arm.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">02</span><div><h3>Find the good takes</h3><p>See a score out of 100 for clear, supported takes. Takecheck checks if the task succeeded, the action stayed in view, the time was well spent, and the footage is usable.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">03</span><div><h3>Export for training</h3><p>Turn on automatic export in the local app. It sends the Good and Excellent episodes to a new private Hugging Face dataset for fine-tuning. You can also download your selection.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="showcase" id="scoring" aria-labelledby="sample-title">
+      <div class="wrap">
+        <div class="sample-heading">
+          <div><p class="eyeline field-label"><i aria-hidden="true"></i> Scored recording</p><h2 id="sample-title">What makes a good take?</h2></div>
+          <a href="workspace.html" class="sample-link">Explore the dataset <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="sample-layout">
+          <div class="sample-player">
+            <video id="sample-video" controls playsinline preload="none" aria-label="Real DROID recording of a Franka placing a marker in a cup"></video>
+            <div class="sample-caption"><span>DROID-100 <span aria-hidden="true">/</span> Episode 054</span><span>Exterior camera 1</span></div>
+          </div>
+          <div class="sample-explanation">
+            <h3>Put the marker inside the cup</h3>
+            <p class="sample-result"><span id="sample-score"></span><span id="sample-scale" hidden> / 100</span><b id="sample-label"></b></p>
+            <p id="sample-reason">Play the recording to see the placement.</p>
+            <ul class="dimensions" aria-label="What goes into the score">
+              <li><span>Task completion</span><b>50%</b></li><li><span>Visibility</span><b>25%</b></li><li><span>Use of time</span><b>15%</b></li><li><span>Recording quality</span><b>10%</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scope wrap" aria-labelledby="scope-title">
+      <div><p class="eyeline subdued">Dataset support</p><h2 id="scope-title">Start with Franka.</h2></div>
+      <div class="scope-copy"><p>Takecheck reads LeRobot v3 datasets with DROID camera views and arm movement data. It scores supported single-object placement tasks and marks unclear outcomes for review.</p><a id="scope-action" class="text-action" href="workspace.html#import">Analyze your recordings <span aria-hidden="true">→</span></a></div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap foot">
+      <a class="wordmark" href="index.html" aria-label="Takecheck home"><span class="mark" aria-hidden="true"><i></i></span>Takecheck</a>
+      <div class="foot-links"><a href="https://huggingface.co/datasets/lerobot/droid_100" target="_blank" rel="noreferrer">DROID-100 ↗</a><details><summary>Image credits</summary><p>Arm photograph adapted from <a href="https://commons.wikimedia.org/wiki/File:Franka_Emika2.jpg">Franka Emika2 by Ims</a>. Cropped, background removed and toned. This adaptation is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Recording from <a href="https://droid-dataset.github.io/">DROID by Khazatsky et al.</a>, segmented and re-encoded under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details></div>
+    </div>
+  </footer>
+</body>
+</html>
