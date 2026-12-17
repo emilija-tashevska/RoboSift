@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.venv/
+.runtime/
+.cache/
+*.gguf
+local-key
+dist/
+site/reports/*
+!site/reports/8a7af28b65db2b80/
