@@ -11,6 +11,17 @@ const fields = [['visibility','Visibility'],['use','Use of time'],['quality','Re
 const video=$('video');
 let report, currentId, camera=0, page=0, filter='All', overrides={}, pendingSeek=null;
 let toastTimer, activeJob=false;
+let viewGeneration=0, clipStart=0, declaredLength=0;
+function clipLength() {
+  if (!Number.isFinite(video.duration)) return declaredLength;
+  return Math.max(0, Math.min(declaredLength || Infinity, video.duration - clipStart));
+}
+function clipTime() {
+  return Math.min(clipLength(), Math.max(0, video.currentTime - clipStart));
+}
+function seekClip(time) {
+  if (Number.isFinite(video.duration)) video.currentTime = clipStart + Math.max(0, Math.min(time, clipLength()));
+}
 const pageSize=8;
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
@@ -23,6 +34,7 @@ function notify(message){
 }
 function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');
+  restoreLiveScores(data);
   report=data; overrides={};
   try {
     let stored = localStorage.getItem(storageKey());
@@ -38,7 +50,7 @@ function loadReport(data){
   $('dataset-title').textContent=report.repo==='lerobot/droid_100'?'DROID-100':report.repo.split('/').pop();
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
   if(report.repo.startsWith('local:')){
-    $('dataset-title').textContent='Uploaded dataset';
+    $('dataset-title').textContent=report.browserImported ? report.repo.slice('local:'.length) : 'Uploaded dataset';
     $('repo').removeAttribute('href');$('repo').textContent='Dataset ZIP';
   }
   $('robot').textContent=report.robot;
@@ -59,6 +71,7 @@ function renderReport(){
     label.append(dot,document.createTextNode(n+' '+name.toLowerCase()));key.append(label);
   });
   $('episode-count').textContent=episodes.length;
+  $('pick-unscored').hidden=!episodes.some(ep=>canLaunchScore(ep,report));
   renderFilters();renderRows();
 }
 function renderFilters(){
@@ -105,6 +118,14 @@ function neighbors(){
 }
 function showEpisode(id,scroll){
   const r=read(id); currentId=id;camera=0;
+  if (r.liveAssessment && !r.views.length && report.repo === 'lerobot/droid_100') {
+    const activeReport = report;
+    window.enrichDroidEpisode(r).then(media => {
+      if (report !== activeReport || currentId !== id || !media.views.length) return;
+      Object.assign(byId(id), {views:media.views, viewStarts:media.viewStarts, duration:media.duration});
+      showEpisode(id,false);
+    }).catch(() => notify('The score is available. The source recording could not be loaded.'));
+  }
   $('episode-index').textContent='Episode '+epId(id);
   $('task-title').textContent=r.task || 'Task instruction unavailable';
   $('source-view').hidden=report.repo.startsWith('local:');
@@ -112,48 +133,69 @@ function showEpisode(id,scroll){
   const {list,idx}=neighbors();
   $('previous').disabled=idx<=0;$('next').disabled=!list.length||idx>=list.length-1;
   const tabs=$('camera-tabs');tabs.replaceChildren();
-  r.views.forEach((_,i)=>{const b=el('button',cameraNames[i]);b.onclick=()=>{if(i!==camera)switchView(i,video.currentTime,!video.paused);};tabs.append(b);});
+  r.views.forEach((_,i)=>{const b=el('button',r.cameraNames?.[i] || cameraNames[i] || 'Camera '+(i+1));b.onclick=()=>{if(i!==camera)switchView(i,clipTime(),!video.paused);};tabs.append(b);});
   $('empty-reason').textContent=r.reason;
   switchView(0,0,false);renderAssessment();renderRows();
   if(scroll)$('inspector').scrollIntoView({behavior:'instant',block:'start'});
 }
-function switchView(index,time,playAfter){
+async function switchView(index,time,playAfter){
+  const generation = ++viewGeneration;
+  pendingSeek = null;
   const r=read(currentId);camera=index;video.pause();
   const exists=!!r.views[index];
+  clipStart = Number(r.viewStarts?.[index]) || 0;
+  declaredLength = r.viewStarts ? Number(r.duration) || 0 : 0;
+  if (r.cameraNames) $('camera-count').textContent = r.views.length + (r.views.length === 1 ? ' camera' : ' cameras');
+  else $('camera-count').textContent = '3 cameras';
   $('video-empty').hidden=exists;$('big-play').hidden=!exists;video.hidden=!exists;
-  $('camera-tag').hidden=!exists;$('camera-tag').textContent=cameraNames[index];
+  $('camera-tag').hidden=!exists;$('camera-tag').textContent=r.cameraNames?.[index] || cameraNames[index] || 'Camera '+(index+1);
   $('play').disabled=!exists;$('expand').disabled=!exists;$('scrubber').disabled=!exists;
   Array.from($('camera-tabs').children).forEach((b,i)=>{b.classList.toggle('selected',i===index);b.setAttribute('aria-pressed',i===index);});
   $('scrubber').value=0;$('time').textContent=stamp(time)+' / '+stamp(r.duration);
   if(!exists){video.removeAttribute('src');video.removeAttribute('poster');video.load();return;}
   if(index===0 && r.poster)video.poster=r.poster;else video.removeAttribute('poster');
+  let src = r.views[index];
+  if (src.startsWith('zip-media:')) {
+    video.removeAttribute('src');
+    video.load();
+    try { src = await window.resolveBrowserVideo(src); }
+    catch (error) {
+      if (generation === viewGeneration) {
+        $('video-empty').hidden=false; $('big-play').hidden=true;
+        $('empty-reason').textContent=error.message || 'Could not read this recording from the ZIP.';
+      }
+      return;
+    }
+  }
+  if (generation !== viewGeneration) return;
   pendingSeek={time,playAfter};
-  video.src=r.views[index];video.load();
+  video.src=src;video.load();
 }
 video.onloadedmetadata=()=>{
   if(pendingSeek){
     const {time,playAfter}=pendingSeek;pendingSeek=null;
-    if(time>0)video.currentTime=Math.max(0,Math.min(time,video.duration-.03));
+    seekClip(time);
     if(playAfter)video.play().catch(()=>{});
   }
 };
-function toggle(){if(video.hidden)return;if(video.paused){video.play().catch(()=>notify('Playback could not start. Try a different camera.'));}else video.pause();}
+function toggle(){if(video.hidden)return;if(video.paused){if (clipTime() >= clipLength() - .05) seekClip(0);video.play().catch(()=>notify('Playback could not start. Try a different camera.'));}else video.pause();}
 $('big-play').onclick=toggle;$('play').onclick=toggle;video.onclick=toggle;
 video.onplay=()=>{$('play').textContent='Ⅱ';$('play').setAttribute('aria-label','Pause recording');$('big-play').hidden=true;};
 video.onpause=()=>{$('play').textContent='▶';$('play').setAttribute('aria-label','Play recording');$('big-play').hidden=video.hidden;};
 video.onended=()=>{$('big-play').hidden=false;};
 video.ontimeupdate=()=>{
   if(!Number.isFinite(video.duration))return;
-  $('scrubber').value=Math.round(1000*video.currentTime/video.duration);
+  if (declaredLength && !video.paused && video.currentTime >= clipStart + clipLength()) { video.pause(); seekClip(clipLength()); }
+  $('scrubber').value=clipLength() ? Math.round(1000*clipTime()/clipLength()) : 0;
   drawMotion();
-  $('time').textContent=stamp(video.currentTime)+' / '+stamp(video.duration);
+  $('time').textContent=stamp(clipTime())+' / '+stamp(clipLength());
 };
 video.onerror=()=>{
   if(!video.getAttribute('src'))return;
   $('video-empty').hidden=false;$('empty-reason').textContent='This camera recording could not be opened.';
   $('big-play').hidden=true;$('camera-tag').hidden=true;
 };
-$('scrubber').oninput=e=>{if(video.duration)video.currentTime=video.duration*e.target.value/1000;};
+$('scrubber').oninput=e=>{if(video.duration)seekClip(clipLength()*e.target.value/1000);};
 $('expand').onclick=()=>{const target=$('screen');if(document.fullscreenElement)document.exitFullscreen();else if(target.requestFullscreen)target.requestFullscreen().catch(()=>{});else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();};
 function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)showEpisode(r.id,false);}
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
@@ -176,8 +218,10 @@ function renderAssessment(){
   $('evidence-reason').textContent=overrides[currentId]?(r.note||('Reviewer selected '+r.outcome+'.')):r.reason;
   $('seek-evidence').hidden=!Number.isFinite(r.evidence)||!r.views.length;
   $('seek-evidence').textContent='▶ '+stamp(r.evidence);
-  $('seek-evidence').onclick=()=>{video.currentTime=Math.min(r.evidence,video.duration-.03);video.pause();};
+  $('seek-evidence').onclick=()=>{seekClip(r.evidence);video.pause();};
   $('correct').hidden=!auto.outcome;
+  $('launch-episode-score').hidden=!canLaunchScore(r,report);
+  if(!overrides[currentId] && r.liveAssessment) $('assessment-source').textContent='Live vision score';
   const vis=Array.isArray(r.cameraVisibility)?'Estimated visible samples (out of 6): '+cameraNames.map((name,i)=>name+' '+r.cameraVisibility[i]).join(', '):'';
   if(vis && !overrides[currentId])$('criteria').children[1].title=vis+' · '+(r.visibilityReason||'');
   $('motion-panel').hidden=!r.motionTrace?.length;
@@ -192,14 +236,14 @@ function drawMotion(){
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);}
   const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
-  const elapsed=video.duration?video.currentTime/video.duration:0;
+  const elapsed=clipLength()?clipTime()/clipLength():0;
   const stride=width/trace.length;
   trace.forEach((v,i)=>{const h=3+v*(height-6);ctx.fillStyle=i/trace.length<=elapsed?'#719943':'#bdcda9';ctx.fillRect(i*stride,height-h,Math.max(1,stride-2),h);});
   ctx.fillStyle='#365525';ctx.fillRect(Math.min(width-2,elapsed*width),0,2,height);
   canvas.setAttribute('aria-valuenow',String(Math.round(elapsed*100)));
 }
-$('motion-chart').onclick=e=>{if(video.duration)video.currentTime=Math.max(0,Math.min(1,e.offsetX/e.currentTarget.clientWidth))*video.duration;};
-$('motion-chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)&&video.duration){e.preventDefault();video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+(e.key==='ArrowLeft'?-1:1)));}};
+$('motion-chart').onclick=e=>{if(video.duration)seekClip(Math.max(0,Math.min(1,e.offsetX/e.currentTarget.clientWidth))*clipLength());};
+$('motion-chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)&&video.duration){e.preventDefault();seekClip(clipTime()+(e.key==='ArrowLeft'?-1:1));}};
 window.addEventListener('resize',drawMotion);
 function labelScore(r){
   if(r.outcome==='unclear')return {score:null,label:'Review'};
@@ -248,5 +292,6 @@ $('compare-open').onclick=()=>{
 $('compare').addEventListener('close',()=>$('compare-grid').querySelectorAll('video').forEach(v=>v.pause()));
 [$('guide-open'),$('guide-footer')].forEach(b=>b.onclick=()=>$('guide').showModal());
 document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d && !(d.id==='import' && activeJob)){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
+bindEpisodeScoring();
 loadReport(window.TAKECHECK_DEMO);

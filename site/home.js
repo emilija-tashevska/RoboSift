@@ -12,8 +12,3 @@ if (featured?.views.length) {
   document.getElementById('sample-label').textContent = featured.label;
   document.getElementById('sample-reason').textContent = featured.reason;
 }
-
-if (document.documentElement.dataset.hosting === 'static' || location.protocol === 'file:') {
-  document.getElementById('support-intro').textContent =
-    'Explore the scored sample here. To analyze your own recordings, run the RoboSift app.';
-}
