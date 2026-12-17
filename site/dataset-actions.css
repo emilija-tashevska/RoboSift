@@ -2,3 +2,21 @@
 @media(max-width:620px){.library-heading{align-items:flex-start;flex-wrap:wrap;gap:10px}.export-actions{gap:6px}.export-actions button{padding:8px 10px;font-size:12px}}
 
 .sample-dataset{margin:12px 0;padding:14px 16px;border:1px solid #cfdcc2;border-radius:10px;background:#f3f7ef}.sample-dataset strong,.sample-dataset span{display:block}.sample-dataset span{font-size:13px;margin-top:5px;color:#49603e}.sample-dataset p{font-size:14px;margin:8px 0 0}
+
+
+#analysis-options { border: 0; padding: 0; margin: 0; min-width: 0; }
+#dataset-title { scroll-margin-top: 20px; }
+#import-submit[aria-busy="true"] { cursor: progress; }
+#import-submit[aria-busy="true"]::before {
+  content: "";
+  width: .9em;
+  height: .9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: analysis-spin .8s linear infinite;
+}
+@keyframes analysis-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  #import-submit[aria-busy="true"]::before { animation: none; }
+}

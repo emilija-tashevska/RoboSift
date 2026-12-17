@@ -58,7 +58,6 @@ function setModes() {
   $('zip-fields').hidden=!zip;$('dataset-zip').required=zip;
   $('hub-fields').hidden=!hub;$('export-repo').required=hub;
   $('auto-export-line').hidden=sample;$('auto-destination').hidden=!auto;$('auto-repo').required=auto;
-  $('import-submit').textContent=sample?'Open sample report →':'Analyze dataset →';
   $('provider-notice').hidden=sample;
   $('provider-notice').textContent=service?.scoring_provider==='openai'
     ? 'Live scoring sends task instructions and sampled camera frames to OpenAI. Usage counts toward the owner’s spending limit.'
@@ -99,38 +98,78 @@ $('training-form').onsubmit=async e=>{
   $('export-token').value='';activeJob=true;
   try {await runExport(hub?$('export-repo').value.trim():'',hub?token:'');} finally {activeJob=false;}
 };
-$('import-form').onsubmit=async e=>{
+function presentAnalysis(data, message) {
+  loadReport(data);
+  if (location.protocol !== 'file:') {
+    const hash = data === demo ? '' : '#report=' + data.id;
+    history.replaceState(null, '', location.pathname + location.search + hash);
+  }
+  $('import').close();
+  const title = $('dataset-title');
+  title.focus({preventScroll:true});
+  title.scrollIntoView({block:'start', behavior:'instant'});
+  notify(message);
+}
+function setAnalysisBusy(busy) {
+  $('analysis-options').disabled = busy;
+  $('import-submit').disabled = busy;
+  $('import-submit').setAttribute('aria-busy', String(busy));
+}
+$('import-form').onsubmit = async e => {
   e.preventDefault();
-  const status=$('import-status');
-  if(activeJob){status.textContent='Wait for the current job to finish.';return;}
-  const kind=$('source-kind').value;
-  if(kind==='sample'){
-    loadReport(demo);
-    if(location.protocol!=='file:') history.replaceState(null,'',location.pathname+location.search);
-    $('import').close();notify('Opened the DROID-100 sample report.');return;
+  const status = $('import-status');
+  if (activeJob) {
+    if (!$('import-submit').disabled) status.textContent = 'Wait for the current job to finish.';
+    return;
   }
-  if(!service?.ready || service.scoring_available===false){
-    status.textContent='The scoring service is unavailable. Select the sample to continue.';return;
+  const kind = $('source-kind').value;
+  if (kind !== 'sample' && (!service?.ready || service.scoring_available === false)) {
+    status.textContent = 'The scoring service is unavailable. Select the sample to continue.';
+    return;
   }
-  activeJob=true;$('import-submit').disabled=true;
-  const zip=kind==='zip',auto=$('auto-export').checked;
-  const destination=$('auto-repo').value.trim(),token=auto?$('auto-token').value.trim():'';
-  $('auto-token').value='';
+  activeJob = true;
+  setAnalysisBusy(true);
   try {
-    status.textContent=zip?'Reading your dataset ZIP…':'Opening the source dataset…';
-    const file=$('dataset-zip').files[0];
-    if (zip && (!file || file.size>2000000000)) throw new Error('Choose a ZIP up to 2 GB.');
-    const job=zip?await request('/api/upload',{method:'POST',headers:{'Content-Type':'application/zip'},body:file}):await post('/api/analyze',{url:$('dataset-url').value.trim()});
-    const state=await follow(job.job,status);
-    loadReport(await request(state.report));
-    history.replaceState(null,'','#report='+report.id);$('import').close();
-    $('dataset-zip').value='';notify(state.cached?'Loaded the saved assessment.':'Analysis complete.');
-    if(auto){
-      $('export-kind').value='hub';setModes();$('export-repo').value=destination;
-      showExport();await runExport(destination,token);
+    if (kind === 'sample') {
+      status.textContent = 'Opening the included DROID-100 analysis…';
+      // Leave the status visible briefly even when all sample data is already in memory.
+      await new Promise(resolve => setTimeout(resolve, 600));
+      presentAnalysis(demo, 'Opened the DROID-100 sample report.');
+      return;
     }
-  }catch(error){status.textContent=error.message;}
-  finally{activeJob=false;$('import-submit').disabled=false;}
+
+    const auto = $('auto-export').checked;
+    const destination = $('auto-repo').value.trim();
+    const token = auto ? $('auto-token').value.trim() : '';
+    $('auto-token').value = '';
+    let job;
+    if (kind === 'zip') {
+      const file = $('dataset-zip').files[0];
+      if (!file || file.size > 2000000000) throw new Error('Choose a ZIP up to 2 GB.');
+      status.textContent = 'Uploading and checking your dataset ZIP…';
+      job = await request('/api/upload', {method:'POST', headers:{'Content-Type':'application/zip'}, body:file});
+    } else {
+      status.textContent = 'Opening the Hugging Face dataset…';
+      job = await post('/api/analyze', {url:$('dataset-url').value.trim()});
+    }
+    const state = await follow(job.job, status);
+    const result = await request(state.report);
+    presentAnalysis(result, state.cached ? 'Loaded the saved assessment.' : 'Analysis complete.');
+    $('dataset-zip').value = '';
+    if (auto) {
+      $('export-kind').value = 'hub';
+      setModes();
+      $('export-repo').value = destination;
+      showExport();
+      await runExport(destination, token);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+    if (!$('import').open) notify(error.message);
+  } finally {
+    activeJob = false;
+    setAnalysisBusy(false);
+  }
 };
 $('import').addEventListener('close',()=>{ $('auto-token').value=''; });
 $('training-export').addEventListener('close',()=>{ $('export-token').value=''; });

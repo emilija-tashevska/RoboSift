@@ -4,7 +4,7 @@ RoboSift scores recordings of a Franka Panda robot performing tasks. It checks w
 
 ## Open the app
 
-On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.1:8765](http://127.0.0.1:8765/). The DROID-100 analysis and its replay clips are saved locally. You can also open **site/index.html** directly to present the homepage and saved report offline. Choose **Analyze a dataset**, leave **Use the DROID Franka sample dataset** selected, then click **Open sample report**. This works offline and uses no API credits.
+On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.1:8765](http://127.0.0.1:8765/). The DROID-100 analysis and its replay clips are saved locally. You can also open **site/index.html** directly to present the homepage and saved report offline. Choose **Analyze a dataset**, leave **Use the DROID Franka sample dataset** selected, then click **Launch analysis**. The sample opens its saved results after a brief loading step, works offline and uses no API credits.
 
 ## A one-minute demo
 
