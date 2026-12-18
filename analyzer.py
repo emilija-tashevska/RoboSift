@@ -34,6 +34,9 @@ DESTINATION = re.compile(
     r"\b(?:put|place|move|set|insert)\b.+?\b(?:on|onto|in|inside|into|to)\b.+?"
     r"\b(?:shelf|table|counter|paper|sheet|towel|plate|pot|box|bottle|desk|dishwasher|toaster|microwave|section)\b", re.I
 )
+DIRECTIONAL_MOVE = re.compile(
+    r"^move (?:the |a |an )?[\w -]+? (?:to the (?:left|right)|forward|backward|closer to the [\w -]+)[.!]?$", re.I
+)
 MULTIPLE = re.compile(r'\b(then|finally|objects|both|two|all the|turn the)\b', re.I)
 
 def parse_repo(value):
@@ -106,7 +109,7 @@ def fetch_dataset(repo, rev, progress):
     return folder
 
 def supported(task):
-    return bool(not MULTIPLE.search(task) and (PLACEMENT.search(task) or DESTINATION.search(task)))
+    return bool(not MULTIPLE.search(task) and (PLACEMENT.search(task) or DESTINATION.search(task) or DIRECTIONAL_MOVE.fullmatch(task)))
 
 def read_rows(folder):
     episodes, signals = [], {}
