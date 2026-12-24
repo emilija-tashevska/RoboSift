@@ -5,10 +5,8 @@ import hashlib
 import io
 import json
 import math
-import os
 import re
 import subprocess
-import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -16,7 +14,7 @@ from urllib.parse import quote, urlsplit
 
 import live_scoring
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw
 import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parent
