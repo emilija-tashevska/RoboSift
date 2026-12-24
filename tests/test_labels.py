@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 
 LABELS = Path(__file__).resolve().parent.parent / "labels" / "droid_100.csv"
+# Episodes whose next.reward stays at zero in the pinned LeRobot revision.
+FAILURES = [5, 9, 18, 41, 47, 48, 49, 55, 59, 61, 65, 67, 76, 79, 82, 83, 85, 86, 87]
 
 
 class DroidLabelsTest(unittest.TestCase):
@@ -21,6 +23,9 @@ class DroidLabelsTest(unittest.TestCase):
                 self.assertEqual(r["source_path"].split("/")[1], r["outcome"])
                 self.assertEqual(r["reward"], "1" if r["outcome"] == "success" else "0")
         self.assertEqual(len({r["source_path"] for r in self.rows}), 100)
+
+    def test_failures_are_the_known_19(self):
+        self.assertEqual([int(r["episode"]) for r in self.rows if r["outcome"] == "failure"], FAILURES)
 
     def test_episode_42_is_flagged_but_keeps_its_source_label(self):
         self.assertEqual(self.rows[42]["outcome"], "success")
