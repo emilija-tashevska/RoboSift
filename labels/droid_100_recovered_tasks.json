@@ -35,15 +35,18 @@
       "variants": [
         {
           "text": "Put the metal object with the orange handle in the blue cup",
-          "video": "matches"
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
         },
         {
           "text": "Put the orange object in the cup",
-          "video": "matches"
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
         },
         {
           "text": "Put the metal object with the orange handle in the cup",
-          "video": "matches"
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
         }
       ]
     },
@@ -467,15 +470,18 @@
       "variants": [
         {
           "text": "Slide two letters to the left",
-          "video": "matches"
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
         },
         {
           "text": "Move the letter R to the left",
-          "video": "matches"
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
         },
         {
           "text": "Move some letter tiles to the left",
-          "video": "matches"
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
         }
       ]
     },
