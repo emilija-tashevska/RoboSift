@@ -1,0 +1,508 @@
+{
+  "dataset": "lerobot/droid_100",
+  "revision": "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9",
+  "source": {
+    "repo": "KarlP/droid",
+    "revision": "bcb840c3b496533e0adf548a54b51f2f00057837",
+    "file": "droid_language_annotations.json"
+  },
+  "method": "Each episode was matched to its original DROID recording by identical arm motion, then to the annotation by recording path. Run recover_tasks.py to check the text.",
+  "video_check": "An AI agent compared each text with frames sampled evenly from all three cameras, not with the full clip. A person has not reviewed these. matches: the text describes what happens. mismatch: it names the wrong object or color. unclear: the frames do not settle it.",
+  "episodes": [
+    {
+      "episode": 7,
+      "recording": "WEIRD/success/2024-01-11/Thu_Jan_11_20:16:02_2024",
+      "annotation_id": "WEIRD+b0440f67+2024-01-11-20h-16m-02s",
+      "variants": [
+        {
+          "text": "Put the right orange block on the left orange block",
+          "video": "matches"
+        },
+        {
+          "text": "Put the orange block on the orange arch",
+          "video": "matches"
+        },
+        {
+          "text": "Pick up the orange block on the right and put it on top of the orange block",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 8,
+      "recording": "AUTOLab/success/2023-10-13/Fri_Oct_13_18:55:06_2023",
+      "annotation_id": "AUTOLab+84bd5053+2023-10-13-18h-55m-06s",
+      "variants": [
+        {
+          "text": "Put the metal object with the orange handle in the blue cup",
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
+        },
+        {
+          "text": "Put the orange object in the cup",
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
+        },
+        {
+          "text": "Put the metal object with the orange handle in the cup",
+          "video": "matches",
+          "note": "The tool tips over after release. Its shaft ends in the cup, but the handle hangs over the rim."
+        }
+      ]
+    },
+    {
+      "episode": 14,
+      "recording": "IPRL/success/2023-10-14/Sat_Oct_14_21:06:37_2023",
+      "annotation_id": "IPRL+5085c3ce+2023-10-14-21h-06m-37s",
+      "variants": [
+        {
+          "text": "Move the towel to the left",
+          "video": "matches"
+        },
+        {
+          "text": "Move the orange towel to the left",
+          "video": "mismatch",
+          "note": "The towel is gray. The other two variants fit."
+        },
+        {
+          "text": "Shift the towel to the left",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 15,
+      "recording": "TRI/success/2024-02-06/Tue_Feb__6_14:52:36_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-02-06-14h-52m-36s",
+      "variants": [
+        {
+          "text": "Flip the container over on the bottom shelf",
+          "video": "matches"
+        },
+        {
+          "text": "Flip over the container in the cupboard",
+          "video": "matches"
+        },
+        {
+          "text": "Flip the clear bowl in the bottom cabinet shelf anticlockwise once to position it upright",
+          "video": "unclear",
+          "note": "The container is flipped. The direction of the turn was not confirmed."
+        }
+      ]
+    },
+    {
+      "episode": 16,
+      "recording": "TRI/success/2024-01-16/Tue_Jan_16_16:45:58_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-16-16h-45m-58s",
+      "variants": [
+        {
+          "text": "Remove the blue block from the white plate and put it inside the white mug on the right",
+          "video": "matches"
+        },
+        {
+          "text": "Remove the blue block from the white plate and put it in the small white mug on the right",
+          "video": "matches"
+        },
+        {
+          "text": "Pick up the blue block and put it in the white mug on the right",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 17,
+      "recording": "TRI/success/2023-12-13/Wed_Dec_13_16:22:03_2023",
+      "annotation_id": "TRI+52ca9b6a+2023-12-13-16h-22m-03s",
+      "variants": [
+        {
+          "text": "Put the cloth on the table",
+          "video": "matches"
+        },
+        {
+          "text": "Put the towel on the small table",
+          "video": "matches"
+        },
+        {
+          "text": "Put the cloth on the table",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 31,
+      "recording": "TRI/success/2024-02-12/Mon_Feb_12_13:58:09_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-02-12-13h-58m-09s",
+      "variants": [
+        {
+          "text": "Press a button on the white remote control.",
+          "video": "matches"
+        },
+        {
+          "text": "Press the button on the white remote",
+          "video": "matches"
+        },
+        {
+          "text": "Press the button that opens the blinds",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 32,
+      "recording": "RPL/success/2023-11-30/Thu_Nov_30_20:25:57_2023",
+      "annotation_id": "RPL+cb4f6842+2023-11-30-20h-25m-57s",
+      "variants": [
+        {
+          "text": "Put the green packet inside the plastic bowl",
+          "video": "matches"
+        },
+        {
+          "text": "Put the green packet inside the plastic bowl",
+          "video": "matches"
+        },
+        {
+          "text": "Put the white and blue packet in the bowl.",
+          "video": "mismatch",
+          "note": "The packet is green and white, not blue."
+        }
+      ]
+    },
+    {
+      "episode": 36,
+      "recording": "TRI/success/2024-01-16/Tue_Jan_16_16:08:58_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-16-16h-08m-58s",
+      "variants": [
+        {
+          "text": "Put some of the contents of the blue bowl onto the napkin and then fold the napkin to cover the contents",
+          "video": "matches"
+        },
+        {
+          "text": "Put the cereal onto the paper towel and fold it",
+          "video": "matches"
+        },
+        {
+          "text": "Put some of the blue bowl's contents on the paper, then fold the paper",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 37,
+      "recording": "CLVR/success/2023-08-06/Sun_Aug__6_20:23:48_2023",
+      "annotation_id": "CLVR+236539bc+2023-08-06-20h-23m-48s",
+      "variants": [
+        {
+          "text": "Use the tissue to wipe the counter",
+          "video": "matches"
+        },
+        {
+          "text": "Use the paper towel to clean the surface",
+          "video": "matches"
+        },
+        {
+          "text": "Use the tissue to wipe the counter",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 38,
+      "recording": "TRI/success/2024-02-08/Thu_Feb__8_15:54:22_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-02-08-15h-54m-22s",
+      "variants": [
+        {
+          "text": "Pull the blue towel backward towards the bed centre",
+          "video": "matches"
+        },
+        {
+          "text": "Move the fleece to the left a bit",
+          "video": "matches"
+        },
+        {
+          "text": "Pull the blue fleece on the bed backwards towards the middle of the bed",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 42,
+      "recording": "TRI/success/2023-12-05/Tue_Dec__5_16:15:39_2023",
+      "annotation_id": "TRI+52ca9b6a+2023-12-05-16h-15m-39s",
+      "variants": [
+        {
+          "text": "Pick up the remote on top of the pillow",
+          "video": "matches",
+          "note": "The remote is lifted, then slips out of the gripper and lands on the pillow. The recorded success is doubtful."
+        },
+        {
+          "text": "Move the black remote control to the left.",
+          "video": "matches",
+          "note": "Left as seen by the second exterior camera. The remote gets there by slipping out of the gripper."
+        },
+        {
+          "text": "pick up the remote from the couch",
+          "video": "matches",
+          "note": "Same doubt about the outcome as the first variant."
+        }
+      ]
+    },
+    {
+      "episode": 43,
+      "recording": "TRI/success/2023-10-17/Tue_Oct_17_11:22:01_2023",
+      "annotation_id": "TRI+52ca9b6a+2023-10-17-11h-22m-01s",
+      "variants": [
+        {
+          "text": "Move the brown object to the right",
+          "video": "matches",
+          "note": "True but incomplete: the block goes into the clear cup."
+        },
+        {
+          "text": "Put the wooden block in the clear cup.",
+          "video": "matches"
+        },
+        {
+          "text": "Put the brown object on the left inside the clear cup.",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 45,
+      "recording": "TRI/success/2024-02-05/Mon_Feb__5_13:56:50_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-02-05-13h-56m-50s",
+      "variants": [
+        {
+          "text": "Put the calculator on the blue seal tape",
+          "video": "matches"
+        },
+        {
+          "text": "Place the calculator on the coaster",
+          "video": "mismatch",
+          "note": "The object is a roll of blue tape, not a coaster."
+        },
+        {
+          "text": "Put the calculator on top of the blue masking tape",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 46,
+      "recording": "IPRL/success/2023-11-02/Thu_Nov__2_00:35:07_2023",
+      "annotation_id": "IPRL+41a1536a+2023-11-02-00h-35m-07s",
+      "variants": [
+        {
+          "text": "Put the right bottle on the air fryer",
+          "video": "matches"
+        },
+        {
+          "text": "Put the smaller bottle with brown contents on the grey machine on the left side of the stove",
+          "video": "matches"
+        },
+        {
+          "text": "Place the small bottle on top of the air fryer.",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 51,
+      "recording": "RAIL/success/2023-06-29/Thu_Jun_29_13:20:45_2023",
+      "annotation_id": "RAIL+80edfcb1+2023-06-29-13h-20m-45s",
+      "variants": [
+        {
+          "text": "Put the silver lid on the silver pot.",
+          "video": "matches"
+        },
+        {
+          "text": "Put the silver lid on the silver pot.",
+          "video": "matches"
+        },
+        {
+          "text": "Place the lid on the silver pot",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 58,
+      "recording": "TRI/success/2024-01-25/Thu_Jan_25_14:14:43_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-25-14h-14m-43s",
+      "variants": [
+        {
+          "text": "Put the blue cup in the pink cup",
+          "video": "matches"
+        },
+        {
+          "text": "Pick up the blue cup and put it in the pink cup",
+          "video": "matches"
+        },
+        {
+          "text": "Put the blue cup in the red cup",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 63,
+      "recording": "TRI/success/2024-01-02/Tue_Jan__2_13:33:44_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-02-13h-33m-44s",
+      "variants": [
+        {
+          "text": "Press down on the remote",
+          "video": "matches"
+        },
+        {
+          "text": "Press the center button on the black remote",
+          "video": "matches"
+        },
+        {
+          "text": "Press down on the remote",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 64,
+      "recording": "TRI/success/2023-11-07/Tue_Nov__7_15:04:09_2023",
+      "annotation_id": "TRI+52ca9b6a+2023-11-07-15h-04m-09s",
+      "variants": [
+        {
+          "text": "Move the spatula closer",
+          "video": "mismatch",
+          "note": "The object is a blue ladle. A real spatula is on the table and does not move."
+        },
+        {
+          "text": "Put the scoop on the table",
+          "video": "matches"
+        },
+        {
+          "text": "Move the blue spoon forward",
+          "video": "unclear",
+          "note": "The ladle moves about 34 cm toward the robot base. Whether that is forward depends on the viewpoint."
+        }
+      ]
+    },
+    {
+      "episode": 72,
+      "recording": "TRI/success/2024-02-01/Thu_Feb__1_15:40:45_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-02-01-15h-40m-45s",
+      "variants": [
+        {
+          "text": "Pick up the pink bowl and place it in the green bowl then put a yellow cup inside the pink cup and place the stack on top of the oven",
+          "video": "matches",
+          "note": "Says oven where the other variants say microwave. It is the same appliance."
+        },
+        {
+          "text": "Put the pink bowl in the green bowl, put the yellow cup in the pink bowl and then put them on top of the microwave",
+          "video": "matches"
+        },
+        {
+          "text": "Lift the pink bowl and place it into the green bowl, pick up the yellow cup and place it into the stacked bowls then lift the stacked bowls with the yellow cup inside and place them on top of the microwave",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 78,
+      "recording": "WEIRD/success/2024-01-09/Tue_Jan__9_03:11:42_2024",
+      "annotation_id": "WEIRD+f1c42455+2024-01-09-03h-11m-42s",
+      "variants": [
+        {
+          "text": "Move the white container backwards.",
+          "video": "unclear",
+          "note": "The container is nudged a few centimeters. Whether that is backwards depends on the viewpoint."
+        },
+        {
+          "text": "Move the white container backwards.",
+          "video": "unclear",
+          "note": "The container is nudged a few centimeters. Whether that is backwards depends on the viewpoint."
+        },
+        {
+          "text": "Move the white container backwards.",
+          "video": "unclear",
+          "note": "The container is nudged a few centimeters. Whether that is backwards depends on the viewpoint."
+        }
+      ]
+    },
+    {
+      "episode": 88,
+      "recording": "TRI/success/2024-01-23/Tue_Jan_23_15:29:16_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-23-15h-29m-16s",
+      "variants": [
+        {
+          "text": "Put the silver lid on the stove",
+          "video": "matches"
+        },
+        {
+          "text": "Put the silver lid on the stove",
+          "video": "matches"
+        },
+        {
+          "text": "Remove the lid from the pot and place the lid between the stoves front plates",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 94,
+      "recording": "TRI/success/2024-01-09/Tue_Jan__9_15:08:46_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-09-15h-08m-46s",
+      "variants": [
+        {
+          "text": "Open the top fridge",
+          "video": "matches"
+        },
+        {
+          "text": "Open the door to the fridge",
+          "video": "matches"
+        },
+        {
+          "text": "Open the top fridge door",
+          "video": "matches"
+        }
+      ]
+    },
+    {
+      "episode": 95,
+      "recording": "TRI/success/2023-11-01/Wed_Nov__1_16:08:47_2023",
+      "annotation_id": "TRI+52ca9b6a+2023-11-01-16h-08m-47s",
+      "variants": [
+        {
+          "text": "Slide two letters to the left",
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
+        },
+        {
+          "text": "Move the letter R to the left",
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
+        },
+        {
+          "text": "Move some letter tiles to the left",
+          "video": "matches",
+          "note": "Left as seen from the robot's side. The first exterior camera sees the tiles move right."
+        }
+      ]
+    },
+    {
+      "episode": 99,
+      "recording": "TRI/success/2024-01-17/Wed_Jan_17_15:57:20_2024",
+      "annotation_id": "TRI+52ca9b6a+2024-01-17-15h-57m-20s",
+      "variants": [
+        {
+          "text": "Use the lade to move some contents of the yellow bowl to the cup",
+          "video": "matches"
+        },
+        {
+          "text": "Use the silver spoon to transfer some contents from the yellow bowl to the cup in the blue bowl",
+          "video": "matches"
+        },
+        {
+          "text": "Pick up the scoop in the yellow bowl and use to move a scoop of the content in the yellow bowl into the styrofoam cup that is in the blue bowl before putting the scoop back in the yellow bowl",
+          "video": "matches"
+        }
+      ]
+    }
+  ]
+}
