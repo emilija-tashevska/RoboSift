@@ -80,13 +80,27 @@ class CountingTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 evaluate.compare(bad, self.labels, {})
 
+    def test_left_out_episode_still_needs_a_valid_outcome(self):
+        for bad in ({"id": 0, "label": "Good"}, {"id": 0, "label": "Good", "outcome": "junk"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                evaluate.compare(report(bad), {0: "success"}, {0: "doubtful"})
+
+    def test_report_text_cannot_add_lines_or_control_codes(self):
+        text = evaluate.describe(report(episode(0, reason="a\n::warning::b\x1b[31m")), {0: "failure"}, {})
+        self.assertIn("1: a ::warning::b [31m", text)
+        self.assertNotIn("\x1b", text)
+
     def test_command_fails_on_a_report_it_cannot_use(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "report.json"
             path.write_text(json.dumps(self.mixed))
             with self.assertRaises(SystemExit) as stopped:
                 evaluate.main([str(path)])
+            path.write_text("[]")
+            with self.assertRaises(SystemExit) as not_an_object:
+                evaluate.main([str(path)])
         self.assertIn("do not cover the same episodes", str(stopped.exception))
+        self.assertIn("Could not evaluate", str(not_an_object.exception))
 
 
 if __name__ == "__main__":

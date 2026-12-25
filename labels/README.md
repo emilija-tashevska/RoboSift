@@ -17,7 +17,7 @@
 .venv/bin/python evaluate.py report.json  # another saved report of the same dataset revision
 ```
 
-It reads saved files only and makes no model calls. Episode 42 is left out of the counts. To count it, empty `LEFT_OUT` in `evaluate.py`.
+It reads saved files only and makes no model calls. Episode 42 is left out of the counts. To count it, empty `LEFT_OUT` in `evaluate.py` and update the expected output in `tests/test_evaluate.py`.
 
 ## Where the paths come from
 

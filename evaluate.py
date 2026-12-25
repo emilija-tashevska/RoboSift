@@ -34,17 +34,22 @@ def compare(report, labels, left_out=LEFT_OUT):
         raise ValueError("The report and the labels do not cover the same episodes.")
     groups = {name: {"answers": Counter(), "unscored": Counter()} for name in ("failure", "success")}
     for number, truth in labels.items():
+        episode = episodes[number]
+        if episode["label"] != "Unscored" and episode.get("outcome") not in OUTCOMES:
+            raise ValueError(f"Episode {number} is scored but has no valid outcome.")
         if number in left_out:
             continue
-        episode = episodes[number]
         # An episode that failed partway through scoring can hold an outcome but stays Unscored.
         if episode["label"] == "Unscored":
-            groups[truth]["unscored"][episode.get("reason") or "No reason recorded."] += 1
-        elif episode.get("outcome") in OUTCOMES:
-            groups[truth]["answers"][episode["outcome"]] += 1
+            groups[truth]["unscored"][plain(episode.get("reason") or "No reason recorded.")] += 1
         else:
-            raise ValueError(f"Episode {number} is scored but has no valid outcome.")
+            groups[truth]["answers"][episode["outcome"]] += 1
     return groups
+
+
+def plain(text):
+    """Keep report text on one line, without terminal control characters."""
+    return "".join(c if c.isprintable() else " " for c in str(text))
 
 
 def share(count, total):
@@ -53,7 +58,7 @@ def share(count, total):
 
 def describe(report, labels, left_out=LEFT_OUT):
     groups = compare(report, labels, left_out)
-    lines = [f"{report['repo']}, scorer version {report['version']}, model {report['model']}"]
+    lines = [f"{report['repo']}, scorer version {plain(report['version'])}, model {plain(report['model'])}"]
     for truth, title, wrong in (
         ("failure", "Labeled failures", "Wrongly called successes"),
         ("success", "Labeled successes", "Wrongly called failures"),
@@ -85,7 +90,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         print(describe(json.loads(args.report.read_text(encoding="utf-8")), read_labels(LABELS)))
-    except (OSError, ValueError, KeyError) as err:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
         sys.exit(f"Could not evaluate {args.report}: {err}")
 
 
