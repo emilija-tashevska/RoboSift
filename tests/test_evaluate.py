@@ -57,7 +57,7 @@ class CountingTest(unittest.TestCase):
         self.assertEqual(groups["success"]["answers"], {"success": 1, "failure": 1, "unclear": 1})
         self.assertEqual(groups["success"]["unscored"], {"Task instruction missing.": 1})
         text = evaluate.describe(self.mixed, self.labels, {})
-        for line in ("Caught: 1 of 3 scored (33.3%)", "Wrongly called successes: 1 of 3 (33.3%)",
+        for line in ("Caught: 1 of 3 scored (33.3%)", "Wrongly called successes: 1 of 3 scored (33.3%)",
                      "Wrongly called failures: 1 of 3 scored (33.3%)"):
             self.assertIn(line, text)
 
