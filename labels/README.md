@@ -31,6 +31,6 @@ None of the 19 failures has task text in the dataset. `droid_100_failure_tasks.j
 | `seen` | What happens in the video, and any reason for doubt or for a blank |
 | `reviewed_by_owner` | `false` until the owner has checked the row |
 
-The agent looked at frames sampled across each episode, not the full clips, and knew each episode was filed as a failure. `failure_frames/` has the start, middle and end of each episode from all three cameras: exterior 1, exterior 2 and wrist.
+The agent looked at frames sampled across each episode, not the full clips, and knew each episode was filed as a failure. `seen` describes the outcome, so never put it in a scorer prompt. `failure_frames/` has the start, middle and end of each episode from all three cameras: exterior 1, exterior 2 and wrist.
 
 Recordings and metadata are from DROID by Khazatsky et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

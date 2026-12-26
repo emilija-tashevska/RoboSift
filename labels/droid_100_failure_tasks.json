@@ -49,7 +49,7 @@
    "confidence": "high",
    "written_by": "agent, from video",
    "reviewed_by_owner": false,
-   "seen": "The gripper lifts a glass and tilts it near the red bowl. Dark beans land on the tray around the bowl."
+   "seen": "The gripper lifts a glass and tilts it near the red bowl. Dark beans land on the tray. Some beans were already in the bowl and on the tray at the start."
   },
   {
    "episode": 49,
@@ -73,7 +73,7 @@
    "confidence": "medium",
    "written_by": "agent, from video",
    "reviewed_by_owner": false,
-   "seen": "The gripper closes on the knob of a red drawer that is already open, then lets go. The drawer is still open at the end. Opening it further is also possible."
+   "seen": "The gripper closes on the knob of a red drawer that is already open, pushes it partly closed, then lets go. The drawer is still partly open at the end."
   },
   {
    "episode": 61,
