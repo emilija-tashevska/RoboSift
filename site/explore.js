@@ -35,8 +35,9 @@ function setView(next) {
   else $('nav-explore').removeAttribute('aria-current');
 }
 function changeRoute() {
-  // A dialog belongs to the page it was opened on. One with a job running stays until the job ends.
-  if (!activeJob) document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  // A dialog belongs to the page it was opened on. The ones that start jobs stay until the job ends.
+  const keep = activeJob ? ['import', 'training-export', 'live-score'] : [];
+  document.querySelectorAll('dialog[open]').forEach(dialog => { if (!keep.includes(dialog.id)) dialog.close(); });
   applyRoute();
 }
 function applyRoute() {
