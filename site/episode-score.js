@@ -116,7 +116,7 @@ function bindEpisodeScoring() {
   $('pick-unscored').onclick=()=>{
     const candidates=all().filter(ep=>canLaunchScore(ep,report));
     const ep=candidates.find(ep=>ep.views.length && ep.task) || candidates.find(ep=>ep.task) || candidates[0];
-    if(ep){showEpisode(ep.id,true);openEpisodeScore();}
+    if(ep){openEpisode(ep.id);openEpisodeScore();}
   };
   $('live-score-form').onsubmit=async event=>{
     event.preventDefault();
@@ -135,7 +135,7 @@ function bindEpisodeScoring() {
       }
       const result=await judgeRecording(episode,task,status);
       const persisted=saveLiveScore(data,episode,result);
-      if(report===data){showEpisode(episode.id,false);renderReport();}
+      if(report===data){if(view==='episode'&&currentId===episode.id)showEpisode(episode.id);renderReport();}
       $('live-score').close();
       notify(persisted?'Episode assessment saved in this browser.':'Episode assessment ready for this session.');
     } catch(error) {

@@ -102,10 +102,8 @@ $('training-form').onsubmit=async e=>{
 };
 function presentAnalysis(data, message) {
   loadReport(data);
-  if (location.protocol !== 'file:') {
-    const hash = data === demo || data.browserImported || !canConnect ? '' : '#report=' + data.id;
-    history.replaceState(null, '', location.pathname + location.search + hash);
-  }
+  showExplore();
+  writeRoute(false, null);
   $('dataset-export').hidden = !service?.ready || !!data.browserImported;
   $('import').close();
   const title = $('dataset-title');
@@ -192,6 +190,9 @@ $('import').addEventListener('close',()=>{ $('auto-token').value=''; });
 $('training-export').addEventListener('close',()=>{ $('export-token').value=''; });
 $('import').addEventListener('cancel', event => { if (activeJob) event.preventDefault(); });
 if(location.hash==='#import') trigger.click();
-const savedReport=location.hash.match(/^#report=([a-f0-9]{16})$/);
-if(canConnect && savedReport) request('reports/'+savedReport[1]+'/report.json')
-  .then(loadReport).catch(()=>notify('That report is unavailable. Showing DROID-100.'));
+const savedReport=location.hash.match(/(?:^#|&)report=([a-f0-9]{16})(?:&|$)/);
+if(savedReport) {
+  const unavailable=()=>{notify('That report is unavailable. Showing DROID-100.');writeRoute();};
+  if(!canConnect) unavailable();
+  else request('reports/'+savedReport[1]+'/report.json').then(data=>{loadReport(data);applyRoute();}).catch(unavailable);
+}

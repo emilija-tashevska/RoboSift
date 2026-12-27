@@ -9,7 +9,7 @@ const el = (tag, text, cls) => {
 const cameraNames = ['Exterior 1', 'Exterior 2', 'Wrist'];
 const fields = [['visibility','Visibility'],['use','Use of time'],['quality','Recording quality']];
 const video=$('video');
-let report, currentId, camera=0, page=0, filter='All', overrides={}, pendingSeek=null;
+let report, currentId=null, camera=0, overrides={}, pendingSeek=null;
 let toastTimer, activeJob=false;
 let viewGeneration=0, clipStart=0, declaredLength=0;
 function clipLength() {
@@ -22,11 +22,10 @@ function clipTime() {
 function seekClip(time) {
   if (Number.isFinite(video.duration)) video.currentTime = clipStart + Math.max(0, Math.min(time, clipLength()));
 }
-const pageSize=8;
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
 const byId=id=>report.episodes.find(r=>r.id===id);
-const read=id=>({...byId(id),...(overrides[id] || {})});
+const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id]});
 const storageKey=()=>`takecheck/v1/${report.repo}/${report.revision}/${report.version}`;
 function notify(message){
   clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;
@@ -44,9 +43,7 @@ function loadReport(data){
     }
     overrides=JSON.parse(stored||'{}') || {};
   }catch{}
-  filter='All';page=0;$('search').value='';$('sort').value='best';
-  const featured=[54,60,21,91].map(id=>report.episodes.find(r=>r.id===id && r.label==='Excellent' && r.views.length)).find(Boolean);
-  currentId=(featured || report.episodes.find(r=>r.views.length) || report.episodes[0]).id;
+  currentId=null;filters=EpisodeFilters.defaults();page=0;exploreScroll=0;browseIds=[];
   $('dataset-title').textContent=report.repo==='lerobot/droid_100'?'DROID-100':report.repo.split('/').pop();
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
   if(report.repo.startsWith('local:')){
@@ -54,7 +51,8 @@ function loadReport(data){
     $('repo').removeAttribute('href');$('repo').textContent='Dataset ZIP';
   }
   $('robot').textContent=report.robot;
-  renderReport();showEpisode(currentId,false);
+  $('side-dataset').textContent=$('dataset-title').textContent;
+  renderReport();
 }
 function all(){return report.episodes.map(r=>read(r.id));}
 function renderReport(){
@@ -70,86 +68,38 @@ function renderReport(){
     const label=el('span');const dot=el('i',undefined,'key-dot');dot.style.background=color;
     label.append(dot,document.createTextNode(n+' '+name.toLowerCase()));key.append(label);
   });
-  $('episode-count').textContent=episodes.length;
+  $('shortlist-count').textContent=episodes.filter(r=>r.label==='Excellent'||r.label==='Good').length;
   $('pick-unscored').hidden=!episodes.some(ep=>canLaunchScore(ep,report));
-  renderFilters();renderRows();
-}
-function renderFilters(){
-  const target=$('filters');target.replaceChildren();
-  const labels=['All','Excellent','Good','Bad','Review','Unscored'];
-  const counts={};all().forEach(r=>counts[r.label]=(counts[r.label]||0)+1);
-  labels.forEach(v=>{
-    const count = v==='All' ? report.episodes.length : counts[v] || 0;
-    const b=el('button',v+' ('+count+')');b.classList.toggle('selected',filter===v);
-    b.setAttribute('aria-pressed',filter===v);
-    b.onclick=()=>{filter=v;page=0;renderFilters();renderRows();};target.append(b);
-  });
-}
-function ordered(){
-  const q=$('search').value.toLowerCase().trim();
-  const sort=$('sort').value;
-  return all().filter(r=>(filter==='All'||r.label===filter) && (!q || (epId(r.id)+' '+r.task+' '+r.label+' '+r.reason).toLowerCase().includes(q)))
-    .sort((a,b)=>{
-      if(sort==='id')return a.id-b.id;
-      const rank=r=>r.score!==null?0:r.label==='Review'?1:2;
-      return rank(a)-rank(b) || (sort==='worst'?(a.score??0)-(b.score??0):(b.score??0)-(a.score??0)) || a.id-b.id;
-    });
+  if(view==='explore')renderExplore();
 }
 function pill(label,small=false){return el('span',label,'pill '+label.toLowerCase()+(small?' table-pill':''));}
-function renderRows(){
-  const list=ordered(),body=$('rows');body.replaceChildren();
-  page=Math.min(page,Math.max(0,Math.ceil(list.length/pageSize)-1));
-  const start=page*pageSize;
-  for(const r of list.slice(start,start+pageSize)){
-    const tr=el('tr');tr.setAttribute('aria-current',r.id===currentId);
-    const idCell=el('td');const pick=el('button','#'+epId(r.id),'row-link');
-    pick.setAttribute('aria-label','Open episode '+epId(r.id));pick.onclick=e=>{e.stopPropagation();showEpisode(r.id,true);};idCell.append(pick);
-    tr.append(idCell,el('td',r.task || 'Task instruction unavailable'),el('td',stamp(r.duration)));
-    const rating=el('td');rating.append(pill(r.label,true));tr.append(rating,el('td',r.score??'—'),el('td','↗'));
-    tr.onclick=()=>showEpisode(r.id,true);body.append(tr);
-  }
-  if (!list.length) {
-    const row=el('tr'), cell=el('td','No episodes match these filters.','empty-row');
-    cell.colSpan=6;
-    if (filter==='Bad' && !all().some(episode=>episode.label==='Bad')) {
-      cell.textContent='No episodes in this report currently have a Bad rating.';
-      if (report.repo==='lerobot/droid_100') {
-        const example=el('button','Watch the interrupted test clip','secondary');
-        example.onclick=()=>$('compare-open').click();
-        cell.append(el('p','For a failure example, compare episode 060 with a copy cut short before pickup.'),example);
-      }
-    }
-    row.append(cell);body.append(row);
-  }
-  $('range-label').textContent=list.length?`Showing ${start+1}–${Math.min(start+pageSize,list.length)} of ${list.length} episodes`:'0 episodes';
-  $('page-prev').disabled=!page;$('page-next').disabled=start+pageSize>=list.length;
-}
 function neighbors(){
-  const playable=report.episodes.filter(r=>r.views.length);
-  const idx=playable.findIndex(r=>r.id===currentId);
-  return {list:playable,idx};
+  // Step through the results as they were on opening, so a correction does not lose the reviewer's place.
+  let list=browseIds.map(byId);
+  if(!list.some(r=>r.id===currentId))list=[...report.episodes].sort((a,b)=>a.id-b.id);
+  return {list,idx:list.findIndex(r=>r.id===currentId),filtered:list.length<report.episodes.length};
 }
-function showEpisode(id,scroll){
+function showEpisode(id){
   const r=read(id); currentId=id;camera=0;
-  if (r.liveAssessment && !r.views.length && report.repo === 'lerobot/droid_100') {
+  if (!r.views.length && report.repo === 'lerobot/droid_100') {
     const activeReport = report;
     window.enrichDroidEpisode(r).then(media => {
       if (report !== activeReport || currentId !== id || !media.views.length) return;
-      Object.assign(byId(id), {views:media.views, viewStarts:media.viewStarts, duration:media.duration});
-      showEpisode(id,false);
-    }).catch(() => notify('The score is available. The source recording could not be loaded.'));
+      Object.assign(byId(id), {views:media.views, viewStarts:media.viewStarts, duration:media.duration, motionTrace:r.motionTrace || media.motionTrace});
+      showEpisode(id);
+    }).catch(() => notify('The source recording could not be loaded.'));
   }
-  $('episode-index').textContent='Episode '+epId(id);
+  $('episode-index').textContent='Episode '+epId(id);$('crumb-episode').textContent='Episode '+epId(id);
   $('task-title').textContent=r.task || 'Task instruction unavailable';
   $('source-view').hidden=report.repo.startsWith('local:');
   $('source-view').href='https://huggingface.co/spaces/lerobot/visualize_dataset?path=/'+report.repo+'/episode_'+id;
-  const {list,idx}=neighbors();
+  const {list,idx,filtered}=neighbors();
+  $('position').textContent=(idx+1)+' of '+list.length+(filtered?' in these results':'');
   $('previous').disabled=idx<=0;$('next').disabled=!list.length||idx>=list.length-1;
   const tabs=$('camera-tabs');tabs.replaceChildren();
   r.views.forEach((_,i)=>{const b=el('button',r.cameraNames?.[i] || cameraNames[i] || 'Camera '+(i+1));b.onclick=()=>{if(i!==camera)switchView(i,clipTime(),!video.paused);};tabs.append(b);});
   $('empty-reason').textContent=r.reason;
-  switchView(0,0,false);renderAssessment();renderRows();
-  if(scroll)$('inspector').scrollIntoView({behavior:'instant',block:'start'});
+  switchView(0,0,false);renderAssessment();
 }
 async function switchView(index,time,playAfter){
   const generation = ++viewGeneration;
@@ -205,12 +155,12 @@ video.ontimeupdate=()=>{
 };
 video.onerror=()=>{
   if(!video.getAttribute('src'))return;
-  $('video-empty').hidden=false;$('empty-reason').textContent='This camera recording could not be opened.';
+  $('video-empty').hidden=false;$('empty-reason').textContent=video.src.startsWith('https://huggingface.co/')?'This recording plays from Hugging Face, which could not be reached.':'This camera recording could not be opened.';
   $('big-play').hidden=true;$('camera-tag').hidden=true;
 };
 $('scrubber').oninput=e=>{if(video.duration)seekClip(clipLength()*e.target.value/1000);};
 $('expand').onclick=()=>{const target=$('screen');if(document.fullscreenElement)document.exitFullscreen();else if(target.requestFullscreen)target.requestFullscreen().catch(()=>{});else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();};
-function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)showEpisode(r.id,false);}
+function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)openEpisode(r.id);}
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 function renderAssessment(){
   const r=read(currentId);const auto=byId(currentId);
@@ -282,8 +232,6 @@ $('edit-form').onsubmit=e=>{
   const saved=storeEdits();$('edit').close();renderAssessment();renderReport();if(saved)notify('Correction saved.');
 };
 $('reset-review').onclick=()=>{delete overrides[currentId];storeEdits();$('edit').close();renderAssessment();renderReport();notify('Automatic assessment restored.');};
-$('search').oninput=()=>{page=0;renderRows();};$('sort').onchange=()=>{page=0;renderRows();};
-$('page-prev').onclick=()=>{page--;renderRows();};$('page-next').onclick=()=>{page++;renderRows();};
 $('export').onclick=()=>{
   const selected=all().filter(r=>r.label==='Excellent'||r.label==='Good').sort((a,b)=>b.score-a.score);
   const result={dataset:report.repo,revision:report.revision,selection:'Excellent and Good',episode_indices:selected.map(r=>r.id),episodes:selected.map(r=>({episode_index:r.id,task:r.task,score:r.score,rating:r.label,reviewer_corrected:!!overrides[r.id]}))};
@@ -307,4 +255,7 @@ $('compare').addEventListener('close',()=>$('compare-grid').querySelectorAll('vi
 document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d && !(d.id==='import' && activeJob)){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
 bindEpisodeScoring();
+bindExplore();
 loadReport(window.TAKECHECK_DEMO);
+// A saved server report is opened by dataset-actions.js, which then restores the rest of the link.
+if(!/(?:^#|&)report=[a-f0-9]{16}(?:&|$)/.test(location.hash))applyRoute();

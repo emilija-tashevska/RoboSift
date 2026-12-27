@@ -8,7 +8,7 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 
 ## A one-minute demo
 
-1. Open the DROID-100 report. Play the selected episode, then switch from an exterior camera to the wrist view at the same point in the recording.
+1. Open the workspace. **Explore** shows every episode: filter by rating, outcome, score, visibility or duration, and copy the address to return to the same view. Open an episode, play it, then switch from an exterior camera to the wrist view at the same point in the recording.
 2. Click the timestamp beside **Completion evidence** to inspect the model’s judgment. The movement trace also lets you seek.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
@@ -16,7 +16,7 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 
 ## Import and scoring
 
-On the hosted Site, choose **Analyze a dataset**, pick **Explore DROID-100**, **Link a Hugging Face dataset**, or **Open a dataset ZIP**, then **Launch analysis**. DROID opens its existing assessments. A new public link or ZIP opens an episode index with camera timings and unscored recordings. ZIP files are read in the browser. Pick **Score an episode** in the library, or **Score this recording** on a supported unscored episode. Confirm the intended placement. The scoring server sends the task and sampled frames to OpenAI using the project’s server-side OPENAI_API_KEY secret. Scores and corrections are saved in that browser. The sample and shortlist export can be used without a key.
+On the hosted Site, choose **Analyze a dataset**, pick **Explore DROID-100**, **Link a Hugging Face dataset**, or **Open a dataset ZIP**, then **Launch analysis**. DROID opens its existing assessments. A new public link or ZIP opens an episode index with camera timings and unscored recordings. ZIP files are read in the browser. Pick **Score an episode** on the Explore page, or **Score this recording** on a supported unscored episode. Confirm the intended placement. The scoring server sends the task and sampled frames to OpenAI using the project’s server-side OPENAI_API_KEY secret. Scores and corrections are saved in that browser. The sample and shortlist export can be used without a key.
 
 In the connected Python scoring workspace, choose **Analyze a dataset**. Select **Link a Hugging Face dataset** to paste a public link or **Open a dataset ZIP** to choose a ZIP containing a LeRobot dataset’s `meta/`, `data/` and `videos/` folders. The app stores uploads on the computer running the scoring workspace. With live OpenAI scoring enabled, it sends sampled images and task instructions to the configured model. The importer resolves the source revision, validates the DROID LeRobot v3 schema, reads episode metadata and arm signals, and cuts synchronized camera clips using each episode’s offsets. A repeat import of the same revision loads its saved report. This build accepts up to 500 episodes and 2 GB of source files.
 
