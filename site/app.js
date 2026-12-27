@@ -9,7 +9,7 @@ const el = (tag, text, cls) => {
 const cameraNames = ['Exterior 1', 'Exterior 2', 'Wrist'];
 const fields = [['visibility','Visibility'],['use','Use of time'],['quality','Recording quality']];
 const video=$('video');
-let report, currentId=null, camera=0, overrides={}, pendingSeek=null;
+let report, currentId=null, camera=0, overrides={}, pendingSeek=null, editingId=null;
 let toastTimer, activeJob=false;
 let viewGeneration=0, clipStart=0, declaredLength=0;
 function clipLength() {
@@ -35,6 +35,7 @@ function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');
   restoreLiveScores(data);
   report=data; overrides={};
+  openReports.set(datasetKey(),data);
   try {
     let stored = localStorage.getItem(storageKey());
     if (!stored && data.repo === 'lerobot/droid_100' && data.version === '1.2') {
@@ -216,22 +217,22 @@ function labelScore(r){
 }
 function storeEdits(){try{localStorage.setItem(storageKey(),JSON.stringify(overrides));return true;}catch{notify('Browser storage is unavailable. This edit is kept for this session.');return false;}}
 function showEdit(){
-  const r=read(currentId);$('edit-subtitle').textContent='Episode '+epId(r.id)+' · '+r.task;
+  editingId=currentId;const r=read(editingId);$('edit-subtitle').textContent='Episode '+epId(r.id)+' · '+r.task;
   $('outcome-input').value=r.outcome;$('edit-note').value=r.note||'';
   const area=$('edit-metrics');area.replaceChildren();
   for(const [k,name] of fields){
     const label=el('label',name),input=el('input');input.id='ed-'+k;input.type='range';input.min=0;input.max=100;input.value=r[k];
     const output=el('output',r[k]);input.oninput=()=>output.textContent=input.value;label.append(input,output);area.append(label);
   }
-  $('reset-review').disabled=!overrides[currentId];$('edit').showModal();
+  $('reset-review').disabled=!overrides[editingId];$('edit').showModal();
 }
 $('correct').onclick=showEdit;
 $('edit-form').onsubmit=e=>{
   e.preventDefault();const r={outcome:$('outcome-input').value,note:$('edit-note').value.trim()};
-  fields.forEach(([k])=>r[k]=Number($('ed-'+k).value));Object.assign(r,labelScore(r));overrides[currentId]=r;
+  fields.forEach(([k])=>r[k]=Number($('ed-'+k).value));Object.assign(r,labelScore(r));overrides[editingId]=r;
   const saved=storeEdits();$('edit').close();renderAssessment();renderReport();if(saved)notify('Correction saved.');
 };
-$('reset-review').onclick=()=>{delete overrides[currentId];storeEdits();$('edit').close();renderAssessment();renderReport();notify('Automatic assessment restored.');};
+$('reset-review').onclick=()=>{delete overrides[editingId];storeEdits();$('edit').close();renderAssessment();renderReport();notify('Automatic assessment restored.');};
 $('export').onclick=()=>{
   const selected=all().filter(r=>r.label==='Excellent'||r.label==='Good').sort((a,b)=>b.score-a.score);
   const result={dataset:report.repo,revision:report.revision,selection:'Excellent and Good',episode_indices:selected.map(r=>r.id),episodes:selected.map(r=>({episode_index:r.id,task:r.task,score:r.score,rating:r.label,reviewer_corrected:!!overrides[r.id]}))};

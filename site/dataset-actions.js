@@ -67,12 +67,14 @@ function setModes() {
     ? 'Live scoring sends task instructions and sampled camera frames to OpenAI. Usage counts toward the owner’s spending limit.'
     : 'The vision model scores these recordings on the computer running the app.';
 }
+function syncExportButton() {
+  $('dataset-export').hidden = !service?.ready || !!report.browserImported;
+}
 async function connectService() {
   if (canConnect) {
     try { service=await request('/api/health'); } catch { service=null; }
   }
-  const connected=service?.ready===true;
-  $('dataset-export').hidden=!connected;
+  syncExportButton();
   setModes();
 }
 const demo = window.TAKECHECK_DEMO;
@@ -104,7 +106,7 @@ function presentAnalysis(data, message) {
   loadReport(data);
   showExplore();
   writeRoute(false, null);
-  $('dataset-export').hidden = !service?.ready || !!data.browserImported;
+  syncExportButton();
   $('import').close();
   const title = $('dataset-title');
   title.focus({preventScroll:true});
@@ -192,7 +194,7 @@ $('import').addEventListener('cancel', event => { if (activeJob) event.preventDe
 if(location.hash==='#import') trigger.click();
 const savedReport=location.hash.match(/(?:^#|&)report=([a-f0-9]{16})(?:&|$)/);
 if(savedReport) {
-  const unavailable=()=>{notify('That report is unavailable. Showing DROID-100.');writeRoute();};
+  const unavailable=()=>{notify('That report is unavailable. Showing DROID-100.');showExplore();writeRoute();};
   if(!canConnect) unavailable();
   else request('reports/'+savedReport[1]+'/report.json').then(data=>{loadReport(data);applyRoute();}).catch(unavailable);
 }

@@ -9,6 +9,9 @@ const optionNames = {
 };
 const rangeNames = {score:'Score', visibility:'Visibility', duration:'Seconds'};
 let filters = EpisodeFilters.defaults(), page = 0, view = 'explore', exploreScroll = 0, browseIds = [];
+// Datasets opened in this tab, so Back and Forward can switch between them without importing again.
+const openReports = new Map();
+const REPORT_ID = /^[a-f0-9]{16}$/;
 
 const ordered = () => EpisodeFilters.apply(all(), filters);
 const datasetKey = () => report === window.TAKECHECK_DEMO ? '' : report.browserImported ? 'local' : report.id;
@@ -31,14 +34,24 @@ function setView(next) {
   if (view === 'explore') { video.pause(); $('nav-explore').setAttribute('aria-current', 'page'); }
   else $('nav-explore').removeAttribute('aria-current');
 }
+function changeRoute() {
+  // A dialog belongs to the page it was opened on. One with a job running stays until the job ends.
+  if (!activeJob) document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  applyRoute();
+}
 function applyRoute() {
   const params = new URLSearchParams(location.hash.slice(1));
   const wanted = params.get('report') || '';
   if (wanted !== datasetKey()) {
-    if (wanted === 'local') { notify('That imported dataset is no longer open. Import it again.'); filters = EpisodeFilters.defaults(); }
-    if (wanted && wanted !== 'local') { location.reload(); return; }
-    if (!wanted && datasetKey()) { loadReport(window.TAKECHECK_DEMO); }
-    if (wanted === 'local') { showExplore(); writeRoute(); return; }
+    const known = openReports.get(wanted);
+    if (known) { loadReport(known); syncExportButton(); }
+    else if (REPORT_ID.test(wanted)) { location.reload(); return; }
+    else {
+      notify(wanted === 'local' ? 'That imported dataset is no longer open. Import it again.' : 'That report is unavailable.');
+      showExplore();
+      writeRoute();
+      return;
+    }
   }
   const next = EpisodeFilters.fromParams(params);
   if (String(EpisodeFilters.toParams(next)) !== String(EpisodeFilters.toParams(filters))) page = 0;
@@ -50,9 +63,13 @@ function applyRoute() {
   } else showExplore();
 }
 function showExplore() {
+  const returning = view === 'episode' ? currentId : null;
   setView('explore');
   renderExplore();
   window.scrollTo({top:exploreScroll, behavior:'instant'});
+  if (returning === null) return;
+  const link = document.querySelector(`.results a[data-episode="${returning}"]`);
+  (link || $('results-count')).focus({preventScroll:true});
 }
 function openEpisode(id) {
   const fromExplore = view === 'explore';
@@ -141,6 +158,7 @@ function clearFilters() {
 function episodeLink(ep, text) {
   const link = el('a', text, 'episode-link');
   link.href = routeHash(ep.id);
+  link.dataset.episode = ep.id;
   link.onclick = event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -246,7 +264,7 @@ function renderResults() {
   page = Math.max(0, Math.min(page, Math.ceil(list.length / PAGE_SIZE) - 1));
   const start = page * PAGE_SIZE, shown = list.slice(start, start + PAGE_SIZE);
   const table = filters.layout === 'table';
-  $('results-count').textContent = list.length === total ? `${total} episodes` : `${list.length} of ${total} episodes`;
+  $('results-count').textContent = list.length === total ? `${total} ${total === 1 ? 'episode' : 'episodes'}` : `${list.length} of ${total} episodes`;
   $('episode-grid').hidden = table || !list.length;
   $('table-wrap').hidden = !table || !list.length;
   $('results-empty').hidden = !!list.length;
@@ -300,5 +318,5 @@ function bindExplore() {
   $('page-next').onclick = () => turnPage(1);
   $('nav-explore').onclick = event => { event.preventDefault(); backToExplore(); };
   $('back').onclick = backToExplore;
-  window.addEventListener('popstate', applyRoute);
+  window.addEventListener('popstate', changeRoute);
 }
