@@ -25,6 +25,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check --select F,E9 .
       - run: python -m pytest -q
+      - name: Compare the bundled report with the labels
+        run: python evaluate.py
       - name: Check JavaScript syntax
         run: for f in site/*.js hosting/worker.js; do node --check "$f" || exit 1; done
       - run: python build_site.py

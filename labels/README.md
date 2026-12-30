@@ -10,6 +10,15 @@
 | `reward` | Highest `next.reward` in the episode, 0 or 1, read from the LeRobot dataset |
 | `note` | Reason to doubt the label, if any |
 
+## Compare a report with the labels
+
+```sh
+.venv/bin/python evaluate.py              # the bundled report
+.venv/bin/python evaluate.py report.json  # another saved report of the same dataset revision
+```
+
+It reads saved files only and makes no model calls. Episode 42 is left out of the counts. To count it, empty `LEFT_OUT` in `evaluate.py` and update the expected output in `tests/test_evaluate.py`.
+
 ## Where the paths come from
 
 The LeRobot dataset has no file paths. They were read from `episode_metadata/file_path` in the original [droid_100 release](https://storage.googleapis.com/gresearch/robotics/droid_100/1.0.0/dataset_info.json) (31 TFRecord files, read in file order). The first path that release lists is LeRobot episode 0, and so on. This order was checked: for all 100 episodes the length, the task text (blank in both for 54 episodes) and every `observation.state` value (hand position and gripper) are identical in both datasets.
