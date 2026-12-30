@@ -7,10 +7,18 @@ test('playback stops before the next episode in a shared file', () => {
   assert.ok(T.lastFrame(10, 15) < 10 && T.lastFrame(10, 15) > 10 - 1 / 15);
   assert.equal(T.lastFrame(0, 15), 0);
 });
-test('stepping lands on frame boundaries and stays inside the episode', () => {
-  assert.equal(T.step(1.01, 1, 10, 10), 1.1);
-  assert.equal(T.step(0, -1, 10, 10), 0);
-  assert.equal(T.step(9.94, 1, 10, 10), T.lastFrame(10, 10));
+test('seeking aims for the middle of a frame', () => {
+  for (const fps of [15, 30]) for (let frame = 0; frame < 5 * fps; frame++) {
+    const time = T.middle(frame, 5, fps);
+    assert.ok(time > frame / fps && time < (frame + 1) / fps);
+    assert.equal(T.frameAt(time, 5, fps), frame);
+    assert.equal(T.frameAt(frame / fps, 5, fps), frame);
+  }
+});
+test('frames stay inside the episode', () => {
+  assert.equal(T.middle(-1, 10, 10), .05);
+  assert.equal(T.middle(100, 10, 10), T.lastFrame(10, 10));
+  assert.equal(T.frameAt(10, 10, 10), 99);
 });
 test('a camera that is ahead slows down, one behind speeds up, a far one jumps', () => {
   assert.deepEqual(T.follow(.01, 2), {jump:false, rate:2});

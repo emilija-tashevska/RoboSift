@@ -161,7 +161,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.send_video_range(): super().do_GET()
     def send_video_range(self):
         # Browsers can only seek in a recording when the server returns the part they ask for.
-        wanted = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        wanted = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", self.headers.get("Range", "").strip())
         file = Path(self.translate_path(self.path))
         if not wanted or not any(wanted.groups()) or file.suffix != ".mp4" or not file.is_file():
             return False

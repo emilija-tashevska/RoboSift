@@ -47,7 +47,7 @@ def test_part_past_the_end_is_refused(get):
     assert get("/clip.mp4", "bytes=1024-") == (416, "bytes */1024", b"")
 
 
-@pytest.mark.parametrize("value", [None, "bytes=-", "bytes=9-3", "bytes=0-1,5-6", "items=0-5"])
+@pytest.mark.parametrize("value", [None, "bytes=-", "bytes=9-3", "bytes=0-1,5-6", "items=0-5", "bytes=" + "9" * 5000 + "-"])
 def test_other_requests_get_the_whole_file(get, value):
     assert get("/clip.mp4", value) == (200, None, DATA)
 

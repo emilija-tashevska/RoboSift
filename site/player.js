@@ -4,8 +4,10 @@
 const PlayerTiming = {
   // The last moment that still shows this episode. Hosted files hold many episodes back to back.
   lastFrame:(length, fps) => Math.max(0, length - .5 / fps),
-  step:(time, frames, length, fps) =>
-    Math.max(0, Math.min(PlayerTiming.lastFrame(length, fps), (Math.round(time * fps) + frames) / fps)),
+  frameAt:(time, length, fps) => Math.max(0, Math.min(Math.round(length * fps) - 1, Math.floor(time * fps + 1e-3))),
+  // Aim for the middle of a frame. On its edge, rounding can show the frame before.
+  middle:(frame, length, fps) =>
+    (Math.max(0, Math.min(Math.round(length * fps) - 1, frame)) + .5) / fps,
   // How a camera catches up with the leading one: nudge its speed for small gaps, jump for large ones.
   follow(gap, speed) {
     if (Math.abs(gap) > .25) return {jump:true, rate:speed};
@@ -27,19 +29,24 @@ const Player = (() => {
   let loadId = 0, frame = 0, waitingSince = 0;
 
   const usable = () => panes.filter(pane => !pane.failed);
-  const lead = () => usable().find(pane => pane.video.readyState > 0) || null;
+  // The camera that sets the clock. One that stopped loading must not freeze it.
+  const lead = () => {
+    const ready = usable().filter(pane => pane.video.readyState > 0);
+    return ready.find(pane => !pane.late) || ready[0] || null;
+  };
   const lastTime = () => T.lastFrame(length, fps);
   const local = pane => pane.video.currentTime - pane.start;
-  const finished = pane => pane.video.ended || pane.video.currentTime >= pane.video.duration - .1;
+  const nearEnd = pane => pane.video.ended || pane.video.currentTime >= pane.video.duration - Math.max(.1, 1.5 / fps);
+  const finished = pane => pane.video.ended || pane.video.currentTime >= pane.video.duration - .5 / fps - .001;
   function time() {
     const pane = lead();
     return pane ? Math.max(0, Math.min(length, local(pane))) : target;
   }
   function place(pane) {
-    if (pane.video.readyState > 0) pane.video.currentTime = Math.min(pane.start + target, pane.video.duration || Infinity);
+    if (pane.video.readyState > 0) pane.video.currentTime = Math.min(pane.start + target, pane.video.duration - .5 / fps || Infinity);
   }
   function seek(to) {
-    target = Math.max(0, Math.min(lastTime(), Number(to) || 0));
+    target = T.middle(T.frameAt(Number(to) || 0, length, fps), length, fps);
     usable().forEach(place);
     render(target);
   }
@@ -55,7 +62,7 @@ const Player = (() => {
   }
   function play() {
     if (!usable().length || playing) return;
-    if (time() >= lastTime() - .05) seek(0);
+    if (time() >= lastTime() - .05 || (lead() && finished(lead()))) seek(0);
     playing = true;
     render();
     frame = requestAnimationFrame(tick);
@@ -67,7 +74,7 @@ const Player = (() => {
     const active = usable();
     if (!active.length) { pause(); return; }
     active.forEach(pane => { if (pane.late && pane.video.readyState >= 3) pane.late = false; });
-    const waiting = active.filter(pane => !pane.late && pane.video.readyState < 3 && !finished(pane));
+    const waiting = active.filter(pane => !pane.late && pane.video.readyState < 3 && !nearEnd(pane));
     if (waiting.length) {
       // Hold every camera while one loads, so the views never show different moments.
       active.forEach(pane => pane.video.pause());
@@ -79,7 +86,7 @@ const Player = (() => {
     } else {
       waitingSince = 0;
       const first = active.find(pane => !pane.late) || active[0], now = local(first);
-      if (now >= lastTime() || first.video.ended) { pause(); seek(length); return; }
+      if (now >= lastTime() || finished(first)) { pause(); seek(length); return; }
       for (const pane of active) {
         if (finished(pane)) continue;
         const {jump, rate} = pane === first ? {jump:false, rate:speed} : T.follow(local(pane) - now, speed);
@@ -105,7 +112,7 @@ const Player = (() => {
     const loading = playing && waitingSince && performance.now() - waitingSince > 250;
     $('time').textContent = T.label(shown) + ' / ' + T.label(length);
     $('timeline').style.setProperty('--played', share * 100 + '%');
-    $('scrubber').value = shown;
+    $('scrubber').value = end ? length : T.frameAt(at, length, fps) / fps;
     $('scrubber').setAttribute('aria-valuetext', `${T.label(shown)} of ${T.label(length)}`);
     $('play').textContent = playing ? 'Ⅱ' : '▶';
     $('play').setAttribute('aria-label', playing ? 'Pause recording' : 'Play recording');
@@ -215,11 +222,11 @@ const Player = (() => {
     $('mark-evidence').onclick = () => jump(evidence);
   }
   function jump(to) { if (playing) pause(); seek(to); }
-  const stepFrames = count => jump(T.step(time(), count, length, fps));
+  const stepFrames = count => jump(T.middle(T.frameAt(time(), length, fps) + count, length, fps));
 
   function shortcuts(event) {
     if (view !== 'episode' || !panes.length || document.querySelector('dialog[open]')) return;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest('input, select, textarea')) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest('input:not(#scrubber), select, textarea')) return;
     const onControl = event.target.closest('button, a, summary');
     if (event.key === ' ' && !onControl) toggle();
     else if (event.key === 'ArrowLeft') stepFrames(-1);
