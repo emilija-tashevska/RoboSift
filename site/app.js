@@ -8,20 +8,8 @@ const el = (tag, text, cls) => {
 };
 const cameraNames = ['Exterior 1', 'Exterior 2', 'Wrist'];
 const fields = [['visibility','Visibility'],['use','Use of time'],['quality','Recording quality']];
-const video=$('video');
-let report, currentId=null, camera=0, overrides={}, pendingSeek=null, editingId=null;
+let report, currentId=null, overrides={}, editingId=null;
 let toastTimer, activeJob=false;
-let viewGeneration=0, clipStart=0, declaredLength=0;
-function clipLength() {
-  if (!Number.isFinite(video.duration)) return declaredLength;
-  return Math.max(0, Math.min(declaredLength || Infinity, video.duration - clipStart));
-}
-function clipTime() {
-  return Math.min(clipLength(), Math.max(0, video.currentTime - clipStart));
-}
-function seekClip(time) {
-  if (Number.isFinite(video.duration)) video.currentTime = clipStart + Math.max(0, Math.min(time, clipLength()));
-}
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
 const byId=id=>report.episodes.find(r=>r.id===id);
@@ -81,7 +69,7 @@ function neighbors(){
   return {list,idx:list.findIndex(r=>r.id===currentId),filtered:list.length<report.episodes.length};
 }
 function showEpisode(id){
-  const r=read(id); currentId=id;camera=0;
+  const r=read(id); currentId=id;
   if (!r.views.length && report.repo === 'lerobot/droid_100') {
     const activeReport = report;
     window.enrichDroidEpisode(r).then(media => {
@@ -97,70 +85,15 @@ function showEpisode(id){
   const {list,idx,filtered}=neighbors();
   $('position').textContent=(idx+1)+' of '+list.length+(filtered?' in these results':'');
   $('previous').disabled=idx<=0;$('next').disabled=!list.length||idx>=list.length-1;
-  const tabs=$('camera-tabs');tabs.replaceChildren();
-  r.views.forEach((_,i)=>{const b=el('button',r.cameraNames?.[i] || cameraNames[i] || 'Camera '+(i+1));b.onclick=()=>{if(i!==camera)switchView(i,clipTime(),!video.paused);};tabs.append(b);});
-  $('empty-reason').textContent=r.reason;
-  switchView(0,0,false);renderAssessment();
+  if (r.cameraNames) $('camera-count').textContent=r.views.length+(r.views.length===1?' camera':' cameras');
+  else $('camera-count').textContent='3 cameras';
+  Player.load({
+    cameras:r.views.map((src,i)=>({src,name:r.cameraNames?.[i] || cameraNames[i] || 'Camera '+(i+1),
+      start:Number(r.viewStarts?.[i]) || 0,poster:i===0 ? r.poster : ''})),
+    duration:r.duration,rate:report.fps,trace:r.motionTrace,lead:r.lead,tail:r.tail,evidence:r.evidence,message:r.reason
+  });
+  renderAssessment();
 }
-async function switchView(index,time,playAfter){
-  const generation = ++viewGeneration;
-  pendingSeek = null;
-  const r=read(currentId);camera=index;video.pause();
-  const exists=!!r.views[index];
-  clipStart = Number(r.viewStarts?.[index]) || 0;
-  declaredLength = r.viewStarts ? Number(r.duration) || 0 : 0;
-  if (r.cameraNames) $('camera-count').textContent = r.views.length + (r.views.length === 1 ? ' camera' : ' cameras');
-  else $('camera-count').textContent = '3 cameras';
-  $('video-empty').hidden=exists;$('big-play').hidden=!exists;video.hidden=!exists;
-  $('camera-tag').hidden=!exists;$('camera-tag').textContent=r.cameraNames?.[index] || cameraNames[index] || 'Camera '+(index+1);
-  $('play').disabled=!exists;$('expand').disabled=!exists;$('scrubber').disabled=!exists;
-  Array.from($('camera-tabs').children).forEach((b,i)=>{b.classList.toggle('selected',i===index);b.setAttribute('aria-pressed',i===index);});
-  $('scrubber').value=0;$('time').textContent=stamp(time)+' / '+stamp(r.duration);
-  if(!exists){video.removeAttribute('src');video.removeAttribute('poster');video.load();return;}
-  if(index===0 && r.poster)video.poster=r.poster;else video.removeAttribute('poster');
-  let src = r.views[index];
-  if (src.startsWith('zip-media:')) {
-    video.removeAttribute('src');
-    video.load();
-    try { src = await window.resolveBrowserVideo(src); }
-    catch (error) {
-      if (generation === viewGeneration) {
-        $('video-empty').hidden=false; $('big-play').hidden=true;
-        $('empty-reason').textContent=error.message || 'Could not read this recording from the ZIP.';
-      }
-      return;
-    }
-  }
-  if (generation !== viewGeneration) return;
-  pendingSeek={time,playAfter};
-  video.src=src;video.load();
-}
-video.onloadedmetadata=()=>{
-  if(pendingSeek){
-    const {time,playAfter}=pendingSeek;pendingSeek=null;
-    seekClip(time);
-    if(playAfter)video.play().catch(()=>{});
-  }
-};
-function toggle(){if(video.hidden)return;if(video.paused){if (clipTime() >= clipLength() - .05) seekClip(0);video.play().catch(()=>notify('Playback could not start. Try a different camera.'));}else video.pause();}
-$('big-play').onclick=toggle;$('play').onclick=toggle;video.onclick=toggle;
-video.onplay=()=>{$('play').textContent='Ⅱ';$('play').setAttribute('aria-label','Pause recording');$('big-play').hidden=true;};
-video.onpause=()=>{$('play').textContent='▶';$('play').setAttribute('aria-label','Play recording');$('big-play').hidden=video.hidden;};
-video.onended=()=>{$('big-play').hidden=false;};
-video.ontimeupdate=()=>{
-  if(!Number.isFinite(video.duration))return;
-  if (declaredLength && !video.paused && video.currentTime >= clipStart + clipLength()) { video.pause(); seekClip(clipLength()); }
-  $('scrubber').value=clipLength() ? Math.round(1000*clipTime()/clipLength()) : 0;
-  drawMotion();
-  $('time').textContent=stamp(clipTime())+' / '+stamp(clipLength());
-};
-video.onerror=()=>{
-  if(!video.getAttribute('src'))return;
-  $('video-empty').hidden=false;$('empty-reason').textContent=video.src.startsWith('https://huggingface.co/')?'This recording plays from Hugging Face, which could not be reached.':'This camera recording could not be opened.';
-  $('big-play').hidden=true;$('camera-tag').hidden=true;
-};
-$('scrubber').oninput=e=>{if(video.duration)seekClip(clipLength()*e.target.value/1000);};
-$('expand').onclick=()=>{const target=$('screen');if(document.fullscreenElement)document.exitFullscreen();else if(target.requestFullscreen)target.requestFullscreen().catch(()=>{});else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();};
 function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)openEpisode(r.id);}
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 function renderAssessment(){
@@ -182,33 +115,13 @@ function renderAssessment(){
   $('evidence-reason').textContent=overrides[currentId]?(r.note||('Reviewer selected '+r.outcome+'.')):r.reason;
   $('seek-evidence').hidden=!Number.isFinite(r.evidence)||!r.views.length;
   $('seek-evidence').textContent='▶ '+stamp(r.evidence);
-  $('seek-evidence').onclick=()=>{seekClip(r.evidence);video.pause();};
+  $('seek-evidence').onclick=()=>Player.jump(r.evidence);
   $('correct').hidden=!auto.outcome;
   $('launch-episode-score').hidden=!canLaunchScore(r,report);
   if(!overrides[currentId] && r.liveAssessment) $('assessment-source').textContent='Live vision score';
   const vis=Array.isArray(r.cameraVisibility)?'Estimated visible samples (out of 6): '+cameraNames.map((name,i)=>name+' '+r.cameraVisibility[i]).join(', '):'';
   if(vis && !overrides[currentId])$('criteria').children[1].title=vis+' · '+(r.visibilityReason||'');
-  $('motion-panel').hidden=!r.motionTrace?.length;
-  requestAnimationFrame(drawMotion);
 }
-function drawMotion(){
-  if(!report||currentId==null||$('motion-panel').hidden)return;
-  const canvas=$('motion-chart'), trace=read(currentId).motionTrace;
-  if(!trace?.length)return;
-  const width=Math.max(1,Math.round(canvas.clientWidth)),height=38;
-  const ratio=window.devicePixelRatio||1;
-  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);}
-  const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
-  ctx.clearRect(0,0,width,height);
-  const elapsed=clipLength()?clipTime()/clipLength():0;
-  const stride=width/trace.length;
-  trace.forEach((v,i)=>{const h=3+v*(height-6);ctx.fillStyle=i/trace.length<=elapsed?'#719943':'#bdcda9';ctx.fillRect(i*stride,height-h,Math.max(1,stride-2),h);});
-  ctx.fillStyle='#365525';ctx.fillRect(Math.min(width-2,elapsed*width),0,2,height);
-  canvas.setAttribute('aria-valuenow',String(Math.round(elapsed*100)));
-}
-$('motion-chart').onclick=e=>{if(video.duration)seekClip(Math.max(0,Math.min(1,e.offsetX/e.currentTarget.clientWidth))*clipLength());};
-$('motion-chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)&&video.duration){e.preventDefault();seekClip(clipTime()+(e.key==='ArrowLeft'?-1:1));}};
-window.addEventListener('resize',drawMotion);
 function labelScore(r){
   if(r.outcome==='unclear')return {score:null,label:'Review'};
   let score=Math.round((r.outcome==='success'?50:0)+r.visibility*.25+r.use*.15+r.quality*.10);
@@ -257,6 +170,7 @@ document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialo
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d && !(d.id==='import' && activeJob)){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
 bindEpisodeScoring();
 bindExplore();
+Player.bind();
 loadReport(window.TAKECHECK_DEMO);
 // A saved server report is opened by dataset-actions.js, which then restores the rest of the link.
 if(!/(?:^#|&)report=[a-f0-9]{16}(?:&|$)/.test(location.hash))applyRoute();
