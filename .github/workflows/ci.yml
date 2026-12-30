@@ -2,8 +2,10 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch: # also started by pr-review after it merges
 
 permissions:
   contents: read
@@ -25,6 +27,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check --select F,E9 .
       - run: python -m pytest -q
+      - run: python -m unittest discover -s .github/pr-review
       - name: Check JavaScript syntax
         run: for f in site/*.js hosting/worker.js; do node --check "$f" || exit 1; done
       - run: python build_site.py
