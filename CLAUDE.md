@@ -47,3 +47,5 @@ The owner must approve anything touching:
 - deleting data or publishing anything outside this repository
 
 If unsure which list applies, it needs the owner.
+
+Every ready pull request is also reviewed on GitHub once CI finishes (`.github/pr-review/`), and a pass is merged at once. It reads code but does not run the app. So open a pull request as a draft, which is neither reviewed nor merged, and mark it ready only when every relevant reviewer in `.claude/agents/` approves. If it sends a change back, fix it on the same branch and push. It never merges anything labeled `needs-owner` or touching the files listed in `review.py`. Agents do not merge around it.
