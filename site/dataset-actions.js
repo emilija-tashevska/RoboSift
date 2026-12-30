@@ -67,12 +67,14 @@ function setModes() {
     ? 'Live scoring sends task instructions and sampled camera frames to OpenAI. Usage counts toward the owner’s spending limit.'
     : 'The vision model scores these recordings on the computer running the app.';
 }
+function syncExportButton() {
+  $('dataset-export').hidden = !service?.ready || !!report.browserImported;
+}
 async function connectService() {
   if (canConnect) {
     try { service=await request('/api/health'); } catch { service=null; }
   }
-  const connected=service?.ready===true;
-  $('dataset-export').hidden=!connected;
+  syncExportButton();
   setModes();
 }
 const demo = window.TAKECHECK_DEMO;
@@ -102,11 +104,9 @@ $('training-form').onsubmit=async e=>{
 };
 function presentAnalysis(data, message) {
   loadReport(data);
-  if (location.protocol !== 'file:') {
-    const hash = data === demo || data.browserImported || !canConnect ? '' : '#report=' + data.id;
-    history.replaceState(null, '', location.pathname + location.search + hash);
-  }
-  $('dataset-export').hidden = !service?.ready || !!data.browserImported;
+  showExplore();
+  writeRoute(false, null);
+  syncExportButton();
   $('import').close();
   const title = $('dataset-title');
   title.focus({preventScroll:true});
@@ -192,6 +192,9 @@ $('import').addEventListener('close',()=>{ $('auto-token').value=''; });
 $('training-export').addEventListener('close',()=>{ $('export-token').value=''; });
 $('import').addEventListener('cancel', event => { if (activeJob) event.preventDefault(); });
 if(location.hash==='#import') trigger.click();
-const savedReport=location.hash.match(/^#report=([a-f0-9]{16})$/);
-if(canConnect && savedReport) request('reports/'+savedReport[1]+'/report.json')
-  .then(loadReport).catch(()=>notify('That report is unavailable. Showing DROID-100.'));
+const savedReport=location.hash.match(/(?:^#|&)report=([a-f0-9]{16})(?:&|$)/);
+if(savedReport) {
+  const unavailable=()=>{notify('That report is unavailable. Showing DROID-100.');showExplore();writeRoute();};
+  if(!canConnect) unavailable();
+  else request('reports/'+savedReport[1]+'/report.json').then(data=>{loadReport(data);applyRoute();}).catch(unavailable);
+}
