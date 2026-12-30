@@ -28,12 +28,11 @@ OWNER_ONLY = {
     ".gitattributes", "conftest.py",
 }
 # These match only from the top of the repository.
-OWNER_ONLY_PATHS = (
-    "docs/plan.md", "hosting/", "labels/", "site/reports/", "site/seed.js", "site/vendor/",
-)
-# Every other file in the top folder is the owner's: scoring, spending, sign-in, uploads, Docker,
-# dependencies and test settings all live there, and a new one could replace a module they import.
-FREE_TOP_FILES = {"readme.md"}
+OWNER_ONLY_PATHS = ("docs/plan.md", "site/reports/", "site/seed.js", "site/vendor/")
+# Everything outside these is the owner's: scoring, spending, sign-in, uploads, hosting, Docker,
+# dependencies, labels and test settings, and any new file or folder that could replace a module
+# they import.
+FREE = ("site/", "docs/", "tests/")
 # A pull request with this label is never merged here, whatever the review says.
 HOLD_LABEL = "needs-owner"
 MAX_SEND_BACKS = 4
@@ -123,8 +122,11 @@ def prepare(work):
     base = f"origin/{pull['base']['ref']}"
     files = git(code, "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD").split("\0")
     # Attributes come from the base branch, so a pull request cannot hide its own lines.
-    diff = git(code, f"--attr-source={base}", "diff", f"{base}...HEAD", "--", ".",
-               f":(exclude){GENERATED}")
+    compare = [f"--attr-source={base}", "diff", "--no-renames", f"{base}...HEAD"]
+    diff = git(code, *compare, "--", ".", f":(exclude){GENERATED}")
+    # Git shows no lines for images, videos, or a text file with a hidden zero byte in it.
+    counts = git(code, *compare, "--numstat", "-z").split("\0")
+    unreadable = [c.removeprefix("-\t-\t") for c in counts if c.startswith("-\t-\t")]
     previous = last_review(all_pages(f"repos/{repo}/issues/{number}/comments"))
     context = {
         "number": number,
@@ -132,6 +134,7 @@ def prepare(work):
         "sha": sha,
         "tests": os.environ["TESTS"],
         "files": [f for f in files if f],
+        "unreadable": unreadable,
         "mergeable_base": pull["base"]["ref"] == pull["base"]["repo"]["default_branch"],
         "send_backs": send_backs(previous),
         "previous_id": previous["id"] if previous else None,
@@ -189,7 +192,7 @@ def read_answer(text):
 
 def owner_only(path):
     path = path.lower()
-    if "/" not in path and path not in FREE_TOP_FILES:
+    if path != "readme.md" and not path.startswith(FREE):
         return True
     return not OWNER_ONLY.isdisjoint(path.split("/")) or path.startswith(OWNER_ONLY_PATHS)
 
@@ -222,6 +225,12 @@ def decide(context, answer):
                 "The review found no problems, but this changes files only you can approve ("
                 + ", ".join(guarded[:5]) + (" and more" if guarded[5:] else "")
                 + "). Merge it if you agree with the summary above."
+            )
+        elif context["unreadable"]:
+            result["outcome"] = "ask_owner"
+            result["question"] = (
+                "The review found no problems, but it cannot see inside these files: "
+                + ", ".join(context["unreadable"][:5]) + ". Did you expect them to change?"
             )
         elif context["held"]:
             result["outcome"] = "ask_owner"

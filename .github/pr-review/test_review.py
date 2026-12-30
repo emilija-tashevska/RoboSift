@@ -15,7 +15,8 @@ BUG = {"problem": "Loses episodes", "where": "a.py:1", "fix": "Keep them"}
 
 def ctx(**changes):
     base = {"number": 1, "sha": "a" * 40, "tests": "success", "files": ["site/app.js"],
-            "mergeable_base": True, "send_backs": 0, "previous_id": None, "held": False}
+            "mergeable_base": True, "send_backs": 0, "previous_id": None, "held": False,
+            "unreadable": []}
     return {**base, **changes}
 
 
@@ -41,7 +42,7 @@ class Decide(unittest.TestCase):
         for name in (".github/workflows/ci.yml", ".github/pr-review/rules.md", "CLAUDE.md",
                      "site/claude.md", ".claude/agents/x.md", ".mcp.json", "Dockerfile",
                      "requirements.txt", "analyzer.py", "live_scoring.py", "server.py", "dataset_io.py",
-                     "build_site.py", "pytest.ini", "sqlite3.py", ".gitattributes",
+                     "build_site.py", "pytest.ini", "sqlite3.py", "hmac/__init__.py", ".gitattributes",
                      "tests/conftest.py", "docs/PLAN.md", "site/seed.js",
                      "hosting/worker.js", "labels/droid_100.csv", "site/reports/x/ep-000.json"):
             self.assertEqual(outcome(files=["site/app.js", name]), "ask_owner", name)
@@ -51,6 +52,9 @@ class Decide(unittest.TestCase):
     def test_guarded_files_with_a_bug_still_go_back(self):
         answer = {**GOOD, "verdict": "send_back", "blocking": [BUG]}
         self.assertEqual(outcome(answer, files=["CLAUDE.md"]), "send_back")
+
+    def test_files_the_review_cannot_read_go_to_owner(self):
+        self.assertEqual(outcome(unreadable=["site/app.js"]), "ask_owner")
 
     def test_a_held_pull_request_goes_to_owner(self):
         self.assertEqual(outcome(held=True), "ask_owner")
@@ -100,9 +104,11 @@ class Prepare(unittest.TestCase):
 
             r.git(code, "init", "-q")
             (code / "app.js").write_text("check()\n")
+            (code / "zero.js").write_text("check()\n")
             commit("base")
             r.git(code, "update-ref", "refs/remotes/origin/main", "HEAD")
             (code / "app.js").write_text("removed()\n")
+            (code / "zero.js").write_text("/*\0*/ removed()\n")
             (code / ".gitattributes").write_text("app.js -diff\n")
             commit("change")
             sha = r.git(code, "rev-parse", "HEAD").strip()
@@ -118,6 +124,8 @@ class Prepare(unittest.TestCase):
             with mock.patch.object(r, "gh", gh), mock.patch.dict(os.environ, env):
                 r.prepare(Path(folder))
             self.assertIn("-check()", (Path(folder) / "change.diff").read_text())
+            context = json.loads((Path(folder) / "context.json").read_text())
+            self.assertEqual(context["unreadable"], ["zero.js"])
 
 
 class Finish(unittest.TestCase):
