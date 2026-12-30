@@ -14,7 +14,7 @@ BUG = {"problem": "Loses episodes", "where": "a.py:1", "fix": "Keep them"}
 
 
 def ctx(**changes):
-    base = {"number": 1, "sha": "a" * 40, "tests": "success", "files": ["server.py"],
+    base = {"number": 1, "sha": "a" * 40, "tests": "success", "files": ["site/app.js"],
             "mergeable_base": True, "send_backs": 0, "previous_id": None, "held": False}
     return {**base, **changes}
 
@@ -40,10 +40,12 @@ class Decide(unittest.TestCase):
     def test_guarded_files_go_to_owner(self):
         for name in (".github/workflows/ci.yml", ".github/pr-review/rules.md", "CLAUDE.md",
                      "site/claude.md", ".claude/agents/x.md", ".mcp.json", "Dockerfile",
-                     "requirements.txt", "analyzer.py", "live_scoring.py", "hosted_server.py", "docs/PLAN.md",
+                     "requirements.txt", "analyzer.py", "live_scoring.py", "server.py", "dataset_io.py",
+                     "build_site.py", "pytest.ini", "sqlite3.py", ".gitattributes",
+                     "tests/conftest.py", "docs/PLAN.md", "site/seed.js",
                      "hosting/worker.js", "labels/droid_100.csv", "site/reports/x/ep-000.json"):
-            self.assertEqual(outcome(files=["server.py", name]), "ask_owner", name)
-        for name in ("site/app.js", "docs/notes.md", "tests/test_labels.py", "server.py"):
+            self.assertEqual(outcome(files=["site/app.js", name]), "ask_owner", name)
+        for name in ("site/app.js", "docs/notes.md", "tests/test_labels.py", "README.md"):
             self.assertEqual(outcome(files=[name]), "merge", name)
 
     def test_guarded_files_with_a_bug_still_go_back(self):
@@ -84,6 +86,38 @@ class PickPull(unittest.TestCase):
                self.pull(head={"repo": {"full_name": "other/repo"}}), self.pull(head={"repo": None})]
         self.assertIs(r.pick_pull([*bad, good], "abc", "me/repo"), good)
         self.assertIsNone(r.pick_pull(bad, "abc", "me/repo"))
+
+
+class Prepare(unittest.TestCase):
+    def test_a_pull_request_cannot_hide_its_own_lines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code = Path(folder) / "code"
+            code.mkdir()
+
+            def commit(message):
+                r.git(code, "add", "-A")
+                r.git(code, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message)
+
+            r.git(code, "init", "-q")
+            (code / "app.js").write_text("check()\n")
+            commit("base")
+            r.git(code, "update-ref", "refs/remotes/origin/main", "HEAD")
+            (code / "app.js").write_text("removed()\n")
+            (code / ".gitattributes").write_text("app.js -diff\n")
+            commit("change")
+            sha = r.git(code, "rev-parse", "HEAD").strip()
+            pull = {"number": 1, "title": "t", "body": "", "state": "open", "draft": False,
+                    "head": {"sha": sha, "repo": {"full_name": "me/repo"}},
+                    "base": {"ref": "main", "repo": {"default_branch": "main"}}}
+
+            def gh(path, method="GET", **_fields):
+                return [pull] if path.endswith("/pulls") else []
+
+            env = {"REPO": "me/repo", "HEAD_SHA": sha, "TESTS": "success",
+                   "GITHUB_OUTPUT": str(Path(folder) / "out")}
+            with mock.patch.object(r, "gh", gh), mock.patch.dict(os.environ, env):
+                r.prepare(Path(folder))
+            self.assertIn("-check()", (Path(folder) / "change.diff").read_text())
 
 
 class Finish(unittest.TestCase):

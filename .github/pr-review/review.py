@@ -25,11 +25,15 @@ STATUS = "Claude review"
 # Names match a file or folder at any depth, in upper or lower case.
 OWNER_ONLY = {
     ".github", ".claude", "claude.md", "claude.local.md", "agents.md", ".mcp.json",
-    "dockerfile", ".dockerignore", "compose.yaml", "requirements.txt", "requirements-dev.txt",
-    "analyzer.py", "live_scoring.py", "hosted_server.py", "start_live.py",
+    ".gitattributes", "conftest.py",
 }
 # These match only from the top of the repository.
-OWNER_ONLY_PATHS = ("docs/plan.md", "hosting/", "labels/", "site/reports/")
+OWNER_ONLY_PATHS = (
+    "docs/plan.md", "hosting/", "labels/", "site/reports/", "site/seed.js", "site/vendor/",
+)
+# Every other file in the top folder is the owner's: scoring, spending, sign-in, uploads, Docker,
+# dependencies and test settings all live there, and a new one could replace a module they import.
+FREE_TOP_FILES = {"readme.md"}
 # A pull request with this label is never merged here, whatever the review says.
 HOLD_LABEL = "needs-owner"
 MAX_SEND_BACKS = 4
@@ -118,7 +122,9 @@ def prepare(work):
     code = work / "code"
     base = f"origin/{pull['base']['ref']}"
     files = git(code, "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD").split("\0")
-    diff = git(code, "diff", f"{base}...HEAD", "--", ".", f":(exclude){GENERATED}")
+    # Attributes come from the base branch, so a pull request cannot hide its own lines.
+    diff = git(code, f"--attr-source={base}", "diff", f"{base}...HEAD", "--", ".",
+               f":(exclude){GENERATED}")
     previous = last_review(all_pages(f"repos/{repo}/issues/{number}/comments"))
     context = {
         "number": number,
@@ -183,6 +189,8 @@ def read_answer(text):
 
 def owner_only(path):
     path = path.lower()
+    if "/" not in path and path not in FREE_TOP_FILES:
+        return True
     return not OWNER_ONLY.isdisjoint(path.split("/")) or path.startswith(OWNER_ONLY_PATHS)
 
 
