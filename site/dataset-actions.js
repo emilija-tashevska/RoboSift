@@ -27,7 +27,7 @@ async function follow(job, status, onUpdate) {
 }
 function showExport(choice = '') {
   if (!activeJob) { $('export-links').replaceChildren(); $('export-status').textContent=''; }
-  fillExportChoices(choice);
+  if (!exporting) fillExportChoices(choice);
   $('training-export').showModal();
 }
 function exportLinks(state) {
@@ -42,7 +42,7 @@ function exportLinks(state) {
 }
 async function runExport(destination, token) {
   const choice=$('export-choice').value;
-  const status=$('export-status');exporting=true;$('start-export').disabled=true;$('export-links').replaceChildren();
+  const status=$('export-status');exporting=true;renderExportSummary();$('export-links').replaceChildren();
   status.textContent='Preparing your training selection…';
   try {
     const liveScores = Object.fromEntries(report.episodes.filter(ep=>ep.liveAssessment).map(ep=>[ep.id,
@@ -56,7 +56,7 @@ async function runExport(destination, token) {
       ...(item && {collection:{name:item.name,episodes:item.episodes}}),destination,token});
     await follow(job,status,exportLinks);
   } catch (error) { status.textContent=error.message; }
-  finally { exporting=false;renderExportSummary(); }
+  finally { exporting=false;renderExportSummary();refreshExport(); }
 }
 const selectedSource = () => document.querySelector('input[name="source-kind"]:checked').value;
 function setModes() {

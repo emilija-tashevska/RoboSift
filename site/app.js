@@ -106,7 +106,7 @@ function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)openE
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 function renderAssessment(){
   const r=read(currentId);const auto=byId(currentId);
-  $('assessment-source').textContent=overrides[currentId]?'Corrected':auto.outcome?'Automatic':'Coverage';
+  $('assessment-source').textContent=correction(currentId)?'Corrected':auto.outcome?'Automatic':'Coverage';
   $('score').textContent=r.score??'—';$('out-of').hidden=r.score===null;
   $('verdict').replaceChildren(pill(r.label));$('criteria').replaceChildren();
   const metrics=[['outcome','Task completion',r.outcome==='success'?100:r.outcome==='failure'?0:null,
@@ -116,19 +116,19 @@ function renderAssessment(){
     const label=el('div',undefined,'metric-label');label.append(el('b',name),el('span',value));
     const bar=el('div',undefined,'track'),fill=el('i');fill.style.width=(percent||0)+'%';bar.append(fill);summary.append(label,bar);box.append(summary);
     let explanation=detail||'This criterion was not assessed.';
-    if(k==='visibility' && r.cameraVisibility && !overrides[currentId])explanation+=' Visible samples per camera (of 6): '+r.cameraVisibility.join(' / ')+'.';
-    if(overrides[currentId])explanation='Reviewer-adjusted assessment. '+(r.note||'');
+    if(k==='visibility' && r.cameraVisibility && !correction(currentId))explanation+=' Visible samples per camera (of 6): '+r.cameraVisibility.join(' / ')+'.';
+    if(correction(currentId))explanation='Reviewer-adjusted assessment. '+(r.note||'');
     box.append(el('p',explanation,'metric-explanation'));$('criteria').append(box);
   }
-  $('evidence-reason').textContent=overrides[currentId]?(r.note||('Reviewer selected '+r.outcome+'.')):r.reason;
+  $('evidence-reason').textContent=correction(currentId)?(r.note||('Reviewer selected '+r.outcome+'.')):r.reason;
   $('seek-evidence').hidden=!Number.isFinite(r.evidence)||!r.views.length;
   $('seek-evidence').textContent='▶ '+stamp(r.evidence);
   $('seek-evidence').onclick=()=>Player.jump(r.evidence);
   $('correct').hidden=!auto.outcome;
   $('launch-episode-score').hidden=!canLaunchScore(r,report);
-  if(!overrides[currentId] && r.liveAssessment) $('assessment-source').textContent='Live vision score';
+  if(!correction(currentId) && r.liveAssessment) $('assessment-source').textContent='Live vision score';
   const vis=Array.isArray(r.cameraVisibility)?'Estimated visible samples (out of 6): '+cameraNames.map((name,i)=>name+' '+r.cameraVisibility[i]).join(', '):'';
-  if(vis && !overrides[currentId])$('criteria').children[1].title=vis+' · '+(r.visibilityReason||'');
+  if(vis && !correction(currentId))$('criteria').children[1].title=vis+' · '+(r.visibilityReason||'');
 }
 function labelScore(r){
   if(r.outcome==='unclear')return {score:null,label:'Review'};
@@ -169,6 +169,15 @@ $('compare').addEventListener('close',()=>$('compare-grid').querySelectorAll('vi
 [$('guide-open'),$('guide-footer')].forEach(b=>b.onclick=()=>$('guide').showModal());
 document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d && !(d.id==='import' && activeJob)){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
+// The second half of a double click can land on a control that has just moved under the pointer, or on the page
+// behind a dialog that has just closed. Only accept it on the control that took the first click.
+let clicked=null;
+document.addEventListener('click',e=>{
+  if(!e.detail)return; // Keyboard, or a label passing its click on.
+  const label=e.target.closest('label'),control=label?.control || e.target.closest('button,a,input,select,textarea,summary,tr,dialog');
+  if(e.detail>1 && control!==clicked){e.preventDefault();e.stopImmediatePropagation();return;}
+  clicked=control;
+},true);
 bindEpisodeScoring();
 bindExplore();
 bindReviews();

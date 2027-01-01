@@ -112,6 +112,7 @@ function submitCollection(event) {
     } else if (kind === 'add' && target) addToCollection(target, ids);
     else createCollection(name, ids || []);
   } catch (error) { $('collection-error').textContent = error.message; return; }
+  bulkAt = performance.now();
   $('collection-dialog').close();
   if (view !== 'episode') focusHeading();
 }
@@ -188,14 +189,15 @@ function fillExportChoices(choice) {
 }
 // Reviews or collections changed, perhaps in another tab, while the export dialog is open.
 function refreshExport() {
-  if (!$('training-export').open) return;
+  if (exporting || !$('training-export').open) return;
   const choice = $('export-choice').value;
   fillExportChoices(choice);
-  if ($('export-choice').value !== choice && !exporting) $('export-status').textContent = 'That collection was deleted. Check the episodes before you export.';
+  if ($('export-choice').value !== choice) $('export-status').textContent = `${$('export-status').textContent} That collection was deleted. Check the episodes before you export.`.trim();
 }
 function renderExportSummary() {
   const chosen = exportChoice($('export-choice').value);
   $('export-summary').textContent = Collections.summary(chosen);
+  $('export-choice').disabled = exporting;
   $('start-export').disabled = exporting || !chosen.included.length;
 }
 function downloadList(choice) {
