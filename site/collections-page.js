@@ -119,7 +119,11 @@ function submitCollection(event) {
 
 // Episode page: which collections this episode is in.
 function renderMembership() {
-  const mine = memberships.get(currentId) || [];
+  const mine = memberships.get(currentId) || [], boxes = [...$('membership-list').querySelectorAll('input')];
+  if (boxes.length === collectionList.length && collectionList.every((item, i) => boxes[i].value === item.id && boxes[i].nextSibling.textContent === item.name)) {
+    boxes.forEach(box => { box.checked = mine.includes(box.value); });
+    return;
+  }
   $('membership-list').replaceChildren(...collectionList.map(item => {
     const label = el('label', undefined, 'reason'), input = el('input');
     input.type = 'checkbox'; input.value = item.id; input.checked = mine.includes(item.id);
@@ -181,8 +185,10 @@ function showCollectionsPage() {
 }
 
 // Choosing what to export: '' is Good, Excellent and approved episodes. Otherwise it is a collection's id.
+let exportDataset = null;
 const exportChoice = choice => Collections.select(all(), choice ? Collections.find(collectionList, choice) || {episodes:[]} : null);
 function fillExportChoices(choice) {
+  exportDataset = report;
   $('export-choice').replaceChildren(new Option('Good, Excellent and approved episodes', ''), ...collectionList.map(item => new Option('Collection: ' + item.name, item.id)));
   $('export-choice').value = Collections.find(collectionList, choice) ? choice : '';
   renderExportSummary();
@@ -190,9 +196,9 @@ function fillExportChoices(choice) {
 // Reviews or collections changed, perhaps in another tab, while the export dialog is open.
 function refreshExport() {
   if (exporting || !$('training-export').open) return;
-  const choice = $('export-choice').value;
+  const choice = $('export-choice').value, sameDataset = report === exportDataset;
   fillExportChoices(choice);
-  if ($('export-choice').value !== choice) $('export-status').textContent = `${$('export-status').textContent} That collection was deleted. Check the episodes before you export.`.trim();
+  if (sameDataset && $('export-choice').value !== choice) $('export-status').textContent = `${$('export-status').textContent} That collection was deleted. Check the episodes before you export.`.trim();
 }
 function renderExportSummary() {
   const chosen = exportChoice($('export-choice').value);

@@ -172,11 +172,11 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if
 // The second half of a double click can land on a control that has just moved under the pointer, or on the page
 // behind a dialog that has just closed. Only accept it on the control that took the first click.
 let clicked=null;
-document.addEventListener('click',e=>{
+for(const type of ['mousedown','click'])document.addEventListener(type,e=>{
   if(!e.detail)return; // Keyboard, or a label passing its click on.
   const label=e.target.closest('label'),control=label?.control || e.target.closest('button,a,input,select,textarea,summary,tr,dialog');
   if(e.detail>1 && control!==clicked){e.preventDefault();e.stopImmediatePropagation();return;}
-  clicked=control;
+  if(type==='click')clicked=control;
 },true);
 bindEpisodeScoring();
 bindExplore();
