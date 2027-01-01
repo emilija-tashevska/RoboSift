@@ -165,6 +165,7 @@ const Player = (() => {
   }
   // cameras: [{name, src, start, poster}]
   function load({cameras, duration, rate, trace, lead:still = 0, tail = 0, evidence, message, sensors:readings}) {
+    held = null;
     clear();
     const id = loadId;
     length = Number(duration) || 0;
@@ -291,29 +292,31 @@ const Player = (() => {
     event.preventDefault();
   }
   // With a touch screen, a tap or sideways drag moves the playhead and an up or down swipe only scrolls.
+  let held = null;
   function touchLane(lane) {
-    let start = null, dragging = false;
+    let dragging = false;
     const move = event => {
       const {left, width} = lane.getBoundingClientRect();
       jump(Math.min(1, Math.max(0, (event.clientX - left) / width)) * length);
     };
     lane.addEventListener('pointerdown', event => {
       if (event.target === $('scrubber') || $('scrubber').disabled || !event.isPrimary || event.button) return;
-      start = event;
+      held = event;
       dragging = false;
       lane.setPointerCapture(event.pointerId);
     });
     lane.addEventListener('pointermove', event => {
-      if (!start || event.pointerId !== start.pointerId) return;
-      if (Math.abs(event.clientX - start.clientX) > 6) dragging = true;
+      if (!held || event.pointerId !== held.pointerId) return;
+      const across = Math.abs(event.clientX - held.clientX), along = Math.abs(event.clientY - held.clientY);
+      if (event.pointerType === 'mouse' || across > Math.max(6, along)) dragging = true;
       if (dragging) move(event);
     });
     lane.addEventListener('pointerup', event => {
-      if (!start || event.pointerId !== start.pointerId) return;
-      if (dragging || Math.abs(event.clientY - start.clientY) < 10) move(event);
-      start = null;
+      if (!held || event.pointerId !== held.pointerId) return;
+      if (dragging || Math.abs(event.clientY - held.clientY) < 10) move(event);
+      held = null;
     });
-    lane.addEventListener('pointercancel', () => { start = null; });
+    lane.addEventListener('pointercancel', () => { held = null; });
   }
   function bind() {
     touchLane($('scrubber').parentElement);
