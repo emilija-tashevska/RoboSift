@@ -52,7 +52,7 @@ const Reviews = (() => {
   function decide(log, id, status, {reason = '', note = ''} = {}, now = new Date()) {
     const result = copy(log), decision = {status, at:now.toISOString()};
     if (status === 'rejected') {
-      if (!Object.hasOwn(REASONS, reason)) throw new Error('Choose a reason for rejecting this episode.');
+      if (typeof reason !== 'string' || !Object.hasOwn(REASONS, reason)) throw new Error('Choose a reason for rejecting this episode.');
       if (reason === 'other' && !note.trim()) throw new Error('Describe the problem in the note.');
       decision.reason = reason;
     }

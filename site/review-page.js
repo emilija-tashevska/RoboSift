@@ -225,7 +225,7 @@ async function restoreBackup(file) {
   renderDecision();
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   if (stored) notify(`Restored ${plural(restored, 'decision')} and ${plural(fresh.length, 'score correction')}.`
-    + (kept ? ` Kept ${plural(kept, 'newer decision')} already here.` : ''));
+    + (kept ? ` Kept ${plural(kept, 'newer decision')} already here.` : '') + (fresh.length ? ' Score corrections change what is exported.' : ''));
 }
 
 function reviewKeys(event) {

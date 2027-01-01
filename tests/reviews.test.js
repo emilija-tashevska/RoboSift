@@ -50,7 +50,7 @@ test('saved data survives a round trip and bad entries are dropped', () => {
   const log = R.decide(R.add(R.remove(R.empty(), 4), [3]), 1, 'rejected', {reason:'task', note:'missed'}, at(2));
   assert.deepEqual(R.parse(JSON.parse(JSON.stringify(log)), known), log);
   const bad = {added:[3, 99, '3', 3], removed:'x', decisions:{99:{status:'approved', at:at(1)}, 0:{status:'maybe', at:'2026-01-01'},
-    1:{status:'rejected', at:'2026-01-01'}, 2:{status:'approved', at:'never'}, 3:null, 4:{status:'approved'}}};
+    1:{status:'rejected', at:'2026-01-01'}, 2:{status:'approved', at:'never'}, 3:{status:'rejected', reason:['other'], at:at(1)}, 4:{status:'approved'}}};
   assert.deepEqual(R.parse(bad, known), {added:[3], removed:[], decisions:{}});
   assert.deepEqual(R.parse(null, known), R.empty());
 });
