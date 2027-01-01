@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -85,6 +86,9 @@ def validate_source(folder):
     return info
 
 
+# Control, formatting, lone surrogate and line separator characters. Joiners are needed by some scripts and emoji.
+# isprintable() would also refuse emoji newer than this Python.
+HIDDEN, JOINERS = ("Cc", "Cf", "Cs", "Zl", "Zp"), "\u200c\u200d"
 REJECT_REASONS = ("task", "hidden", "instruction", "motion", "recording", "other")
 
 
@@ -104,7 +108,7 @@ def chosen_collection(payload, known):
     if collection is None:
         return None, None
     name, ids = (collection.get("name"), collection.get("episodes")) if isinstance(collection, dict) else (None, None)
-    if not isinstance(name, str) or not name.strip() or len(name) > 60 or not name.isprintable():
+    if not isinstance(name, str) or not name.strip() or len(name) > 60 or any(unicodedata.category(c) in HIDDEN and c not in JOINERS for c in name):
         raise ValueError("Invalid collection name.")
     if not isinstance(ids, list) or any(type(i) is not int or i not in known for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("The collection has episodes that are not in this report.")

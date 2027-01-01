@@ -60,3 +60,11 @@ test('a collection exports its own episodes except rejected ones, and says which
   assert.match(C.summary(C.select(episodes, {episodes:[5]})), /You rejected every episode/);
   assert.match(C.summary(C.select(episodes, {episodes:[]})), /Nothing to export yet/);
 });
+test('undoing a creation keeps episodes another tab added since', () => {
+  assert.deepEqual(C.unmake(base(), A, [1, 3]), []);
+  assert.deepEqual(C.unmake(C.add(base(), A, [5]), A, [1, 3])[0].episodes, [5]);
+  assert.deepEqual(C.unmake([], A, [1]), []);
+});
+test('names keep joined emoji and lose hidden control characters', () => {
+  assert.equal(C.create([], A, 'a\u202eb\u0000c 👩\u200d🔬')[0].name, 'ab c 👩\u200d🔬');
+});

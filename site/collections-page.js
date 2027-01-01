@@ -29,17 +29,26 @@ function saveCollections(list) {
 function refreshCollections() {
   if (filters.collection && !openCollection()) {
     filters.collection = '';
-    if (view === 'explore') writeRoute();
+    writeRoute();
   }
   if (view === 'explore') renderExplore();
   else if (view === 'collections') renderCollectionsPage();
   else if (view === 'episode') renderMembership();
+  refreshExport();
+}
+// After an action on many episodes, the button under the pointer may mean something else. Ignore a double click.
+let bulkAt = -SETTLE_MS;
+function repeated() {
+  const again = performance.now() - bulkAt < SETTLE_MS;
+  if (!again) bulkAt = performance.now();
+  return again;
 }
 // Undo applies its own reverse step to the current list, so later changes in this or another tab stay.
 function changeCollections(list, message, undo) {
   const saved = saveCollections(list);
   refreshCollections();
   if (saved && message) notify(message, {label:'Undo', run:() => {
+    bulkAt = -SETTLE_MS;
     saveCollections(undo(collectionList));
     refreshCollections();
     focusHeading();
@@ -61,7 +70,7 @@ function createCollection(name, ids) {
   const id = newCollectionId(), list = Collections.create(collectionList, id, name, ids);
   picked.clear();
   changeCollections(list, ids.length ? `${Collections.find(list, id).name} created with ${episodeCount(ids.length)}.` : `${Collections.find(list, id).name} created.`,
-    now => Collections.remove(now, id));
+    now => Collections.unmake(now, id, ids));
 }
 
 // One dialog creates, renames, and adds episodes to a new or existing collection.
@@ -95,7 +104,9 @@ function submitCollection(event) {
     if (gone && !Collections.find(collectionList, gone)) throw new Error('That collection was deleted. Choose another one.');
     if (kind === 'rename') {
       const before = Collections.find(collectionList, id).name;
-      changeCollections(Collections.rename(collectionList, id, name), 'Collection renamed.', now => {
+      const list = Collections.rename(collectionList, id, name), after = Collections.find(list, id).name;
+      changeCollections(list, 'Collection renamed.', now => {
+        if (Collections.find(now, id)?.name !== after) return now;
         try { return Collections.rename(now, id, before); } catch { return now; }
       });
     } else if (kind === 'add' && target) addToCollection(target, ids);
@@ -153,10 +164,12 @@ function renderCollectionsPage() {
     action('Export', () => canExportTraining() ? showExport(item.id) : downloadList(item.id), !chosen.included.length);
     action('Rename', () => askCollection({kind:'rename', id:item.id}));
     action('Delete', () => {
+      if (repeated()) return;
       changeCollections(Collections.remove(collectionList, item.id), `${item.name} deleted.`, now => Collections.putBack(now, item));
       focusHeading();
     });
-    row.append(name, el('td', String(item.episodes.length)), el('td', String(chosen.approved)), el('td', String(chosen.leftOut.length)), actions);
+    const number = (title, value) => { const cell = el('td', String(value)); cell.dataset.title = title; return cell; };
+    row.append(name, number('Episodes', item.episodes.length), number('Approved', chosen.approved), number('Rejected', chosen.leftOut.length), actions);
     return row;
   }));
 }
@@ -172,6 +185,13 @@ function fillExportChoices(choice) {
   $('export-choice').replaceChildren(new Option('Good, Excellent and approved episodes', ''), ...collectionList.map(item => new Option('Collection: ' + item.name, item.id)));
   $('export-choice').value = Collections.find(collectionList, choice) ? choice : '';
   renderExportSummary();
+}
+// Reviews or collections changed, perhaps in another tab, while the export dialog is open.
+function refreshExport() {
+  if (!$('training-export').open) return;
+  const choice = $('export-choice').value;
+  fillExportChoices(choice);
+  if ($('export-choice').value !== choice && !exporting) $('export-status').textContent = 'That collection was deleted. Check the episodes before you export.';
 }
 function renderExportSummary() {
   const chosen = exportChoice($('export-choice').value);
@@ -225,7 +245,7 @@ function bindCollections() {
   $('collection-new').onclick = () => askCollection({kind:'new'});
   $('membership-new').onclick = () => askCollection({kind:'new', ids:[currentId]});
   $('add-collection').onclick = () => askCollection({kind:'add', ids:targets().map(ep => ep.id)});
-  $('take-collection').onclick = () => { takeFromCollection(filters.collection, targets().map(ep => ep.id)); focusHeading(); };
+  $('take-collection').onclick = () => { if (repeated()) return; takeFromCollection(filters.collection, targets().map(ep => ep.id)); focusHeading(); };
   $('pick-clear').onclick = () => { picked.clear(); renderResults(); focusHeading(); };
   $('export-choice').onchange = renderExportSummary;
   $('export').onclick = () => downloadList(filters.collection);

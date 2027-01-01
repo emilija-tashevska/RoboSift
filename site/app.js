@@ -13,7 +13,9 @@ let toastTimer, activeJob=false;
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
 const byId=id=>report.episodes.find(r=>r.id===id);
-const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id],decision:reviewStatus.get(id) || 'none',collections:memberships.get(id) || []});
+// A correction only counts on top of an assessment, as in the export.
+const correction=id=>byId(id).outcome ? overrides[id] : undefined;
+const read=id=>({...byId(id),...correction(id),corrected:!!correction(id),decision:reviewStatus.get(id) || 'none',collections:memberships.get(id) || []});
 const storageKey=()=>`takecheck/v1/${report.repo}/${report.revision}/${report.version}`;
 function notify(message,action){
   clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;

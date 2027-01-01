@@ -76,7 +76,7 @@
 <div id="link-fields" hidden><label for="dataset-url">Public dataset URL</label><input type="url" id="dataset-url" placeholder="https://huggingface.co/datasets/owner/name"></div>
 <div id="zip-fields" hidden><label for="dataset-zip">LeRobot dataset ZIP · up to 2 GB</label><input type="file" id="dataset-zip" accept=".zip,application/zip"><p class="fine">Include the meta, data and videos folders together.</p></div>
 <p id="provider-notice" class="fine" hidden></p>
-<label id="auto-export-line" class="checkline" hidden><input type="checkbox" id="auto-export"> Send Good and Excellent episodes to Hugging Face after scoring</label>
+<label id="auto-export-line" class="checkline" hidden><input type="checkbox" id="auto-export"> Send Good, Excellent and approved episodes to Hugging Face after scoring</label>
 <div id="auto-destination" hidden><label for="auto-repo">New private dataset</label><input id="auto-repo" placeholder="your-account/clean-placements"><label for="auto-token">Hugging Face write token</label><input type="password" id="auto-token" autocomplete="off" placeholder="Optional if signed in locally"><p class="fine">Used for this export only. Your source dataset stays intact.</p></div>
 </fieldset><p class="status" id="import-status" role="status" aria-atomic="true"></p><button class="primary" id="import-submit" type="submit">Launch analysis</button></form></div>
 <section id="analysis-screen" hidden aria-live="polite" aria-atomic="true" tabindex="-1">

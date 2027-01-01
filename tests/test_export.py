@@ -1,4 +1,6 @@
 """Which episodes an export takes, and a real export of a tiny made-up dataset."""
+import hashlib
+import itertools
 import json
 import shutil
 import subprocess
@@ -150,3 +152,41 @@ def test_exported_dataset_matches_the_collection(workspace):
     assert manifest["left_out"] == [{"source_episode": 1, "rating": "Excellent", "score": 95, "decision": "rejected", "reason": "hidden"}]
     card = (out / "README.md").read_text()
     assert "1 approved by a person" in card and "1 rejected by a person were left out" in card
+
+
+def test_new_emoji_are_allowed_in_names_but_hidden_characters_are_not(workspace):
+    for name in ("\U0001fae9 tired", "\U0001f469\u200d\U0001f52c lab"):
+        assert choose(collection={"name": name, "episodes": [1]})[2]["name"] == name
+    for name in ("a\u202eb", "a\u2028b", "\ud800"):
+        with pytest.raises(ValueError):
+            choose(collection={"name": name, "episodes": [1]})
+
+
+def test_an_export_without_reviews_keeps_its_earlier_identity(workspace):
+    """An upload that was interrupted before collections existed resumes only if the record is unchanged."""
+    rows = [{"source_episode": 0, "rating": "Good", "score": 72, "reviewed": False, "episode_index": 0},
+            {"source_episode": 1, "rating": "Excellent", "score": 95, "reviewed": False, "episode_index": 1}]
+    earlier = json.dumps({"source": "local:test", "revision": "abc", "scorer_version": "1", "selection": "Good and Excellent", "episodes": rows}, sort_keys=True, indent=2)
+    folder = workspace / "cache/exports" / hashlib.sha256(("robosift-v1\n" + earlier).encode()).hexdigest()
+    folder.mkdir(parents=True)
+    (folder / "robosift-training.zip").write_bytes(b"built earlier")
+    assert dataset_io.build_subset(*dataset_io.export_selection({"report": KEY}), None) == folder
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
+def test_browser_and_server_choose_the_same_episodes(workspace):
+    labels = {"Good": ("success", 72), "Excellent": ("success", 95), "Bad": ("failure", 40), "Review": ("unclear", None), "Unscored": (None, None)}
+    episodes, decisions, members = [], {}, []
+    for label, status, member in itertools.product(labels, (None, "approved", "rejected"), (True, False)):
+        number = len(episodes)
+        episodes.append({"id": number, "label": label, "outcome": labels[label][0], "score": labels[label][1], "decision": status or "none"})
+        if status:
+            decisions[str(number)] = {"status": status, "reason": "task"}
+        if member:
+            members.append(number)
+    (workspace / "site/reports" / KEY / "report.json").write_text(json.dumps({"repo": "local:test", "revision": "abc", "version": "1", "episodes": episodes}))
+    script = ("const [file, episodes, collection] = process.argv.slice(1); const s = require(file).select(JSON.parse(episodes), JSON.parse(collection));"
+              "console.log(JSON.stringify([s.included, s.leftOut].map(list => list.map(ep => ep.id))))")
+    for collection in (None, {"name": "Mine", "episodes": members}):
+        browser = subprocess.check_output(["node", "-e", script, str(dataset_io.core.ROOT / "site/collections.js"), json.dumps(episodes), json.dumps(collection)])
+        assert json.loads(browser) == list(choose(decisions=decisions, collection=collection)[:2])

@@ -11,7 +11,8 @@ const Collections = (() => {
   const change = (list, id, patch, now) => list.map(item => item.id === id ? {...item, ...patch, at:now.toISOString()} : item);
 
   function checkName(list, raw, self = null) {
-    let name = String(raw ?? '').replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
+    // Invisible formatting characters go, except the two joiners that some scripts and emoji need.
+    let name = String(raw ?? '').replace(/(?![\u200c\u200d])\p{Cf}/gu, '').replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
     name = cut(name, NAME_LIMIT);
     if (!name) throw new Error('Enter a name for the collection.');
     if (list.some(item => item.id !== self && item.name.toLowerCase() === name.toLowerCase())) throw new Error('Another collection already has that name.');
@@ -30,6 +31,11 @@ const Collections = (() => {
   function take(list, id, ids, now = new Date()) {
     const item = find(list, id), episodes = item && item.episodes.filter(ep => !ids.includes(ep));
     return !item || same(episodes, item.episodes) ? list : change(list, id, {episodes}, now);
+  }
+  // Undo a creation: take back its first episodes, and keep the collection if others were added since.
+  function unmake(list, id, ids, now = new Date()) {
+    const rest = take(list, id, ids, now);
+    return find(rest, id)?.episodes.length ? rest : remove(list, id);
   }
   // Put back a deleted collection. Its name may have been used again since.
   function putBack(list, item) {
@@ -90,7 +96,7 @@ const Collections = (() => {
     if (neither) parts.push(`${neither} with neither your approval nor a Good or Excellent rating`);
     return `${count(included.length)} will be exported: ${parts.join(', ')}.` + (leftOut.length ? ` ${leftOut.length} you rejected will be left out.` : '');
   }
-  return {NAME_LIMIT, ID, find, create, rename, remove, add, take, putBack, parse, merge, select, summary};
+  return {NAME_LIMIT, ID, find, create, rename, remove, add, take, unmake, putBack, parse, merge, select, summary};
 })();
 
 if (typeof module !== 'undefined') module.exports = Collections;
