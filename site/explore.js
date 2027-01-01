@@ -6,6 +6,7 @@ const optionNames = {
   rating:{Excellent:'Excellent', Good:'Good', Bad:'Bad', Review:'Review', Unscored:'Unscored'},
   outcome:{success:'Success', failure:'Failure', unclear:'Unclear', none:'Not assessed'},
   check:{corrected:'Corrected by a person', automatic:'Automatic only'},
+  decision:{approved:'Approved', rejected:'Rejected', waiting:'Waiting for review', none:'No decision'},
 };
 const rangeNames = {score:'Score', visibility:'Visibility', duration:'Seconds'};
 let filters = EpisodeFilters.defaults(), page = 0, view = 'explore', exploreScroll = 0, browseIds = [];
@@ -16,10 +17,11 @@ const REPORT_ID = /^[a-f0-9]{16}$/;
 const ordered = () => EpisodeFilters.apply(all(), filters);
 const datasetKey = () => report === window.TAKECHECK_DEMO ? '' : report.browserImported ? 'local' : report.id;
 
-function routeHash(episode = null) {
+function routeHash(episode = null, page = view, inReview = reviewing) {
   const params = EpisodeFilters.toParams(filters);
   if (datasetKey()) params.set('report', datasetKey());
   if (episode !== null) params.set('episode', episode);
+  if (page === 'review' || (episode !== null && inReview)) params.set('view', 'review');
   return '#' + params;
 }
 function writeRoute(push = false, state = history.state) {
@@ -30,9 +32,13 @@ function setView(next) {
   view = next;
   $('explore-view').hidden = view !== 'explore';
   $('episode-view').hidden = view !== 'episode';
-  $('nav-explore').toggleAttribute('data-current', view === 'explore');
-  if (view === 'explore') { Player.pause(); $('nav-explore').setAttribute('aria-current', 'page'); }
-  else $('nav-explore').removeAttribute('aria-current');
+  $('review-view').hidden = view !== 'review';
+  if (view !== 'episode') { Player.pause(); reviewing = false; }
+  for (const name of ['explore', 'review']) {
+    const link = $('nav-' + name);
+    link.toggleAttribute('data-current', view === name);
+    if (view === name) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
 }
 function changeRoute() {
   // A dialog belongs to the page it was opened on. The ones that start jobs stay until the job ends.
@@ -59,9 +65,9 @@ function applyRoute() {
   filters = next;
   const id = /^\d+$/.test(params.get('episode') || '') ? Number(params.get('episode')) : null;
   if (id !== null && byId(id)) {
-    if (view === 'explore' || !browseIds.includes(id)) browseIds = ordered().map(ep => ep.id);
-    setView('episode'); showEpisode(id);
-  } else showExplore();
+    enterEpisode(id, params.get('view') === 'review');
+  } else if (params.get('view') === 'review') showReviewPage();
+  else showExplore();
 }
 function showExplore() {
   const returning = view === 'episode' ? currentId : null;
@@ -72,18 +78,30 @@ function showExplore() {
   const link = document.querySelector(`.results a[data-episode="${returning}"]`);
   (link || $('results-count')).focus({preventScroll:true});
 }
-function openEpisode(id) {
-  const fromExplore = view === 'explore';
-  if (fromExplore) { exploreScroll = window.scrollY; browseIds = ordered().map(ep => ep.id); }
+// Previous and next follow the list the episode was opened from: the review queue or the filtered results.
+function enterEpisode(id, inReview) {
+  if (view !== 'episode' || reviewing !== inReview || !browseIds.includes(id)) {
+    browseIds = inReview ? Reviews.list(report.episodes, reviewLog) : ordered().map(ep => ep.id);
+  }
   setView('episode');
+  reviewing = inReview;
+  $('back-name').textContent = reviewing ? 'Review' : 'Explore';
   showEpisode(id);
-  writeRoute(fromExplore, fromExplore ? {fromExplore:true} : history.state);
-  if (fromExplore) { window.scrollTo({top:0, behavior:'instant'}); $('task-title').focus({preventScroll:true}); }
 }
-function backToExplore() {
-  if (view !== 'episode') return;
-  if (history.state?.fromExplore) { history.back(); return; }
-  showExplore();
+function openEpisode(id, inReview = reviewing) {
+  const from = view;
+  if (from === 'explore') exploreScroll = window.scrollY;
+  enterEpisode(id, inReview);
+  writeRoute(from !== 'episode', from !== 'episode' ? {from} : history.state);
+  if (from !== 'episode') { window.scrollTo({top:0, behavior:'instant'}); $('task-title').focus({preventScroll:true}); }
+}
+function leaveEpisode() {
+  const page = reviewing ? 'review' : 'explore';
+  if (history.state?.from === page) { history.back(); return; }
+  openPage(page);
+}
+function openPage(page) {
+  if (page === 'review') showReviewPage(); else showExplore();
   writeRoute(true, null);
 }
 
@@ -134,7 +152,7 @@ function renderActive() {
   };
   if (filters.q.trim()) token(`“${filters.q.trim()}”`, {q:''});
   for (const [key, names] of Object.entries(optionNames)) for (const value of filters[key]) {
-    token((value === 'none' ? 'Outcome: ' : '') + names[value], {[key]:filters[key].filter(v => v !== value)});
+    token((key === 'outcome' && value === 'none' ? 'Outcome: ' : '') + names[value], {[key]:filters[key].filter(v => v !== value)});
   }
   for (const key of EpisodeFilters.RANGES) {
     const [low, high] = filters[key];
@@ -156,14 +174,14 @@ function clearFilters() {
   changeFilters({...EpisodeFilters.defaults(), sort, layout});
 }
 
-function episodeLink(ep, text) {
+function episodeLink(ep, text, inReview = false) {
   const link = el('a', text, 'episode-link');
-  link.href = routeHash(ep.id);
+  link.href = routeHash(ep.id, 'episode', inReview);
   link.dataset.episode = ep.id;
   link.onclick = event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    openEpisode(ep.id);
+    openEpisode(ep.id, inReview);
   };
   return link;
 }
@@ -227,6 +245,7 @@ function episodeCard(ep) {
   if (ep.score !== null) foot.append(el('b', String(ep.score), 'card-score'));
   if (ep.corrected) foot.append(el('span', 'Corrected', 'tag'));
   else if (EpisodeFilters.passesDisagree(ep)) foot.append(el('span', 'Passes disagree', 'tag warn'));
+  if (['approved', 'rejected'].includes(ep.decision)) foot.append(el('span', decisionNames[ep.decision], 'tag decided ' + ep.decision));
   foot.append(el('span', '#' + epId(ep.id), 'card-id'));
   body.append(title, foot);
   card.append(box, body);
@@ -238,7 +257,7 @@ function episodeRow(ep) {
   id.append(episodeLink(ep, '#' + epId(ep.id)));
   rating.append(pill(ep.label, true));
   row.append(id, el('td', ep.task || 'No task instruction', ep.task ? '' : 'missing'), el('td', stamp(ep.duration)), rating,
-    el('td', ep.score ?? '—'), el('td', optionNames.outcome[ep.outcome || 'none']), el('td', ep.visibility ?? '—'));
+    el('td', ep.score ?? '—'), el('td', optionNames.outcome[ep.outcome || 'none']), el('td', ep.visibility ?? '—'), el('td', ep.decision === 'none' ? '—' : decisionNames[ep.decision]));
   row.onclick = event => { if (!event.target.closest('a')) openEpisode(ep.id); };
   return row;
 }
@@ -279,7 +298,12 @@ function renderResults() {
   $('page-prev').disabled = !page;
   $('page-next').disabled = start + PAGE_SIZE >= list.length;
   $('export-note').hidden = list.length === total;
+  const fresh = sendable().length;
+  $('send-review').hidden = !fresh;
+  $('send-review').textContent = `Send ${fresh} to review`;
 }
+// Results that are neither decided nor already in the queue.
+const sendable = () => ordered().filter(ep => ep.decision === 'none').map(ep => ep.id);
 function turnPage(step) {
   page += step;
   renderResults();
@@ -317,7 +341,12 @@ function bindExplore() {
   };
   $('page-prev').onclick = () => turnPage(-1);
   $('page-next').onclick = () => turnPage(1);
-  $('nav-explore').onclick = event => { event.preventDefault(); backToExplore(); };
-  $('back').onclick = backToExplore;
+  $('nav-explore').onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (view === 'episode' && !reviewing) leaveEpisode();
+    else if (view !== 'explore') openPage('explore');
+  };
+  $('back').onclick = leaveEpisode;
   window.addEventListener('popstate', changeRoute);
 }

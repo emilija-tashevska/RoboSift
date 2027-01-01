@@ -13,15 +13,18 @@ let toastTimer, activeJob=false;
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
 const byId=id=>report.episodes.find(r=>r.id===id);
-const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id]});
+const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id],decision:reviewStatus.get(id) || 'none'});
 const storageKey=()=>`takecheck/v1/${report.repo}/${report.revision}/${report.version}`;
-function notify(message){
+function notify(message,action){
   clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;
-  toastTimer=setTimeout(()=>$('toast').hidden=true,3500);
+  if(action){const button=el('button',action.label);button.type='button';button.onclick=()=>{$('toast').hidden=true;action.run();};$('toast').append(button);}
+  if(!action?.keep)toastTimer=setTimeout(()=>$('toast').hidden=true,action?8000:3500);
 }
 function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');
   restoreLiveScores(data);
+  // An Undo belongs to the dataset it was offered for.
+  if($('toast').querySelector('button'))$('toast').hidden=true;
   report=data; overrides={};
   openReports.set(datasetKey(),data);
   try {
@@ -33,6 +36,7 @@ function loadReport(data){
     overrides=JSON.parse(stored||'{}') || {};
   }catch{}
   currentId=null;filters=EpisodeFilters.defaults();page=0;exploreScroll=0;browseIds=[];
+  skippedReviews=new Set();decisionFor=null;readReviews();
   $('dataset-title').textContent=report.repo==='lerobot/droid_100'?'DROID-100':report.repo.split('/').pop();
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
   if(report.repo.startsWith('local:')){
@@ -45,6 +49,7 @@ function loadReport(data){
 }
 function all(){return report.episodes.map(r=>read(r.id));}
 function renderReport(){
+  useReviews(reviewLog); // A new score can put an episode in the queue.
   const episodes=all(), rated=episodes.filter(r=>r.score!==null).length;
   const review=episodes.filter(r=>r.label==='Review').length;
   const skipped=episodes.length-rated-review;
@@ -60,6 +65,7 @@ function renderReport(){
   $('shortlist-count').textContent=episodes.filter(r=>r.label==='Excellent'||r.label==='Good').length;
   $('pick-unscored').hidden=!episodes.some(ep=>canLaunchScore(ep,report));
   if(view==='explore')renderExplore();
+  if(view==='review')renderReviewPage();
 }
 function pill(label,small=false){return el('span',label,'pill '+label.toLowerCase()+(small?' table-pill':''));}
 function neighbors(){
@@ -83,7 +89,7 @@ function showEpisode(id){
   $('source-view').hidden=report.repo.startsWith('local:');
   $('source-view').href='https://huggingface.co/spaces/lerobot/visualize_dataset?path=/'+report.repo+'/episode_'+id;
   const {list,idx,filtered}=neighbors();
-  $('position').textContent=(idx+1)+' of '+list.length+(filtered?' in these results':'');
+  $('position').textContent=(idx+1)+' of '+list.length+(reviewing?' in review':filtered?' in these results':'');
   $('previous').disabled=idx<=0;$('next').disabled=!list.length||idx>=list.length-1;
   if (r.cameraNames) $('camera-count').textContent=r.views.length+(r.views.length===1?' camera':' cameras');
   else $('camera-count').textContent='3 cameras';
@@ -92,7 +98,7 @@ function showEpisode(id){
       start:Number(r.viewStarts?.[i]) || 0,poster:i===0 ? r.poster : ''})),
     duration:r.duration,rate:report.fps,trace:r.motionTrace,lead:r.lead,tail:r.tail,evidence:r.evidence,message:r.reason
   });
-  renderAssessment();
+  renderAssessment();renderDecision();
 }
 function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)openEpisode(r.id);}
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
@@ -170,6 +176,7 @@ document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialo
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d && !(d.id==='import' && activeJob)){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}}));
 bindEpisodeScoring();
 bindExplore();
+bindReviews();
 Player.bind();
 loadReport(window.TAKECHECK_DEMO);
 // A saved server report is opened by dataset-actions.js, which then restores the rest of the link.

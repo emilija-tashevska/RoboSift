@@ -12,7 +12,8 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 2. Select the yellow **Evidence** marker on the timeline to see the moment behind the model’s judgment. Click anywhere on the arm movement to jump there. Space plays or pauses, the arrow keys step one frame, and 1 to 3 pick the large camera.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
-5. Select **Export shortlist** to save Good and Excellent episode IDs and their scores. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.
+5. Open **Review** for the episodes that most need a human look. Press A to approve, R to reject with a reason, or S to skip. In Explore, **Send to review** adds the filtered episodes. Decisions stay in this browser, so use **Download backup** to keep a copy. They do not change scores or exports yet.
+6. Select **Export shortlist** to save Good and Excellent episode IDs and their scores. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.
 
 ## Import and scoring
 

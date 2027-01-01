@@ -5,18 +5,19 @@ const EpisodeFilters = (() => {
   const RATINGS = ['Excellent', 'Good', 'Bad', 'Review', 'Unscored'];
   const OUTCOMES = ['success', 'failure', 'unclear', 'none'];
   const CHECKS = ['corrected', 'automatic'];
+  const DECISIONS = ['approved', 'rejected', 'waiting', 'none'];
   const RANGES = ['score', 'visibility', 'duration'];
   const SORTS = ['best', 'worst', 'shortest', 'longest', 'id'];
   const LAYOUTS = ['grid', 'table'];
-  const LISTS = {rating:RATINGS, outcome:OUTCOMES, check:CHECKS};
+  const LISTS = {rating:RATINGS, outcome:OUTCOMES, check:CHECKS, decision:DECISIONS};
 
-  const defaults = () => ({q:'', rating:[], outcome:[], check:[], score:[null,null], visibility:[null,null],
+  const defaults = () => ({q:'', rating:[], outcome:[], check:[], decision:[], score:[null,null], visibility:[null,null],
     duration:[null,null], disagree:false, sort:'best', layout:'grid'});
   const outcomeOf = ep => ep.outcome || 'none';
   const checkOf = ep => ep.corrected ? 'corrected' : ep.outcome ? 'automatic' : 'none';
   // The first pass over the whole sequence said failure and the per-camera check overruled it.
   const passesDisagree = ep => !ep.corrected && ep.outcome === 'success' && ep.sequenceOutcome === 'failure';
-  const valueOf = {rating:ep => ep.label, outcome:outcomeOf, check:checkOf};
+  const valueOf = {rating:ep => ep.label, outcome:outcomeOf, check:checkOf, decision:ep => ep.decision || 'none'};
 
   function inRange(value, [low, high]) {
     if (low === null && high === null) return true;
@@ -83,7 +84,7 @@ const EpisodeFilters = (() => {
     if (LAYOUTS.includes(params.get('layout'))) state.layout = params.get('layout');
     return state;
   }
-  return {RATINGS, OUTCOMES, CHECKS, RANGES, defaults, apply, counts, activeCount, passesDisagree, toParams, fromParams};
+  return {RANGES, defaults, apply, counts, activeCount, passesDisagree, toParams, fromParams};
 })();
 
 if (typeof module !== 'undefined') module.exports = EpisodeFilters;

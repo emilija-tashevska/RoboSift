@@ -18,7 +18,7 @@ def main():
     media_root = Path("reports") / report["id"]
     files = {Path(p) for p in (
         "index.html", "home.css", "home.js", "assets/franka-arm.webp",
-        "workspace.html", "app.css", "app.js", "filters.js", "player.js", "explore.js", "workspace.css", "episode-score.js", "dataset-actions.css", "dataset-actions.js",
+        "workspace.html", "app.css", "app.js", "filters.js", "player.js", "reviews.js", "review-page.js", "explore.js", "workspace.css", "episode-score.js", "dataset-actions.css", "dataset-actions.js",
         "browser-import.js", "vendor/dataset-readers.js", "vendor/droid-episodes.json",
         "vendor/DATASET-LICENSES.txt", "seed.js", "comparison/control.js", "comparison/interrupted-c1.mp4",
     )}
