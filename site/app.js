@@ -13,7 +13,7 @@ let toastTimer, activeJob=false;
 const stamp=t=>Math.floor(Math.max(0,t||0)/60)+':'+String(Math.floor(Math.max(0,t||0))%60).padStart(2,'0');
 const epId=id=>String(id).padStart(3,'0');
 const byId=id=>report.episodes.find(r=>r.id===id);
-const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id],decision:reviewStatus.get(id) || 'none'});
+const read=id=>({...byId(id),...(overrides[id] || {}),corrected:!!overrides[id],decision:reviewStatus.get(id) || 'none',collections:memberships.get(id) || []});
 const storageKey=()=>`takecheck/v1/${report.repo}/${report.revision}/${report.version}`;
 function notify(message,action){
   clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;
@@ -36,7 +36,7 @@ function loadReport(data){
     overrides=JSON.parse(stored||'{}') || {};
   }catch{}
   currentId=null;filters=EpisodeFilters.defaults();page=0;exploreScroll=0;browseIds=[];
-  skippedReviews=new Set();decisionFor=null;readReviews();
+  skippedReviews=new Set();decisionFor=null;picked.clear();readReviews();readCollections();
   $('dataset-title').textContent=report.repo==='lerobot/droid_100'?'DROID-100':report.repo.split('/').pop();
   $('repo').textContent=report.repo+' ↗';$('repo').href='https://huggingface.co/datasets/'+report.repo+'/tree/'+report.revision;
   if(report.repo.startsWith('local:')){
@@ -62,10 +62,10 @@ function renderReport(){
     const label=el('span');const dot=el('i',undefined,'key-dot');dot.style.background=color;
     label.append(dot,document.createTextNode(n+' '+name.toLowerCase()));key.append(label);
   });
-  $('shortlist-count').textContent=episodes.filter(r=>r.label==='Excellent'||r.label==='Good').length;
   $('pick-unscored').hidden=!episodes.some(ep=>canLaunchScore(ep,report));
   if(view==='explore')renderExplore();
   if(view==='review')renderReviewPage();
+  if(view==='collections')renderCollectionsPage();
 }
 function pill(label,small=false){return el('span',label,'pill '+label.toLowerCase()+(small?' table-pill':''));}
 function neighbors(){
@@ -98,7 +98,7 @@ function showEpisode(id){
       start:Number(r.viewStarts?.[i]) || 0,poster:i===0 ? r.poster : ''})),
     duration:r.duration,rate:report.fps,trace:r.motionTrace,lead:r.lead,tail:r.tail,evidence:r.evidence,message:r.reason
   });
-  renderAssessment();renderDecision();
+  renderAssessment();renderDecision();renderMembership();
 }
 function move(dir){const {list,idx}=neighbors();const r=list[idx+dir];if(r)openEpisode(r.id);}
 $('previous').onclick=()=>move(-1);$('next').onclick=()=>move(1);
@@ -152,13 +152,6 @@ $('edit-form').onsubmit=e=>{
   const saved=storeEdits();$('edit').close();renderAssessment();renderReport();if(saved)notify('Correction saved.');
 };
 $('reset-review').onclick=()=>{delete overrides[editingId];storeEdits();$('edit').close();renderAssessment();renderReport();notify('Automatic assessment restored.');};
-$('export').onclick=()=>{
-  const selected=all().filter(r=>r.label==='Excellent'||r.label==='Good').sort((a,b)=>b.score-a.score);
-  const result={dataset:report.repo,revision:report.revision,selection:'Excellent and Good',episode_indices:selected.map(r=>r.id),episodes:selected.map(r=>({episode_index:r.id,task:r.task,score:r.score,rating:r.label,reviewer_corrected:!!overrides[r.id]}))};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
-  const link=el('a');link.href=url;link.download=report.repo.split('/').pop()+'-shortlist.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  notify('Exported '+selected.length+' Good or Excellent episodes.');
-};
 $('compare-open').onclick=()=>{
   const r=window.TAKECHECK_DEMO.episodes.find(ep=>ep.id===60), c=window.TAKECHECK_CONTROL;
   if(!r||!c){notify('Comparison recordings are unavailable.');return;}
@@ -177,6 +170,7 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if
 bindEpisodeScoring();
 bindExplore();
 bindReviews();
+bindCollections();
 Player.bind();
 loadReport(window.TAKECHECK_DEMO);
 // A saved server report is opened by dataset-actions.js, which then restores the rest of the link.

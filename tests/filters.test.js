@@ -59,3 +59,11 @@ test('unknown values in a link are ignored', () => {
   const state = F.fromParams(new URLSearchParams('rating=Great,Good&score=x-5&sort=random&layout=__proto__&visibility=-'));
   assert.deepEqual(state, {...F.defaults(), rating:['Good']});
 });
+test('a collection narrows results and survives in links', () => {
+  const id = 'aaaaaaaaaaaa', state = {...F.defaults(), collection:id};
+  const list = [{id:0, label:'Good', collections:[id]}, {id:1, label:'Good', collections:[]}, {id:2, label:'Good'}];
+  assert.deepEqual(F.apply(list, state).map(ep => ep.id), [0]);
+  assert.equal(F.counts(list, state, 'rating').Good, 1);
+  assert.equal(F.fromParams(F.toParams(state)).collection, id);
+  assert.equal(F.fromParams(new URLSearchParams('collection=<b>')).collection, '');
+});

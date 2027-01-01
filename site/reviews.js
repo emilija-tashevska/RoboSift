@@ -148,16 +148,18 @@ const Reviews = (() => {
     return result;
   }
   // What a restore did, including anything it left out.
-  function restoreMessage({restored, kept, queued}, scores) {
+  function restoreMessage({restored, kept, queued}, scores, groups = {restored:0, kept:0}) {
     const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`, used = Object.keys(scores.usable).length;
     const parts = [`Restored ${plural(restored, 'decision')} and ${plural(used, 'score correction')}.`];
+    if (groups.restored) parts.push(`Restored ${plural(groups.restored, 'collection')}.`);
+    if (groups.kept) parts.push(`Kept ${plural(groups.kept, 'newer collection')} already here.`);
     if (queued) parts.push(`Updated the queue for ${plural(queued, 'episode')}.`);
     if (kept) parts.push(`Kept ${plural(kept, 'newer decision')} already here.`);
     if (scores.kept) parts.push(`Kept ${plural(scores.kept, 'score correction')} already here instead of the backup’s.`);
     if (scores.version) parts.push(`Not restored: ${plural(scores.version, 'score correction')} made for a different scorer version.`);
     if (scores.unassessed) parts.push(`Not restored: ${plural(scores.unassessed, 'score correction')} for episodes that have no assessment here.`);
     if (scores.invalid) parts.push(`Not restored: ${plural(scores.invalid, 'score correction')} that could not be read.`);
-    if (used) parts.push('Score corrections change what is exported.');
+    if (used) parts.push('Score corrections can change what is exported.');
     return parts.join(' ');
   }
   return {REASONS, WHY, NOTE_LIMIT, empty, queue, list, waiting, statusOf, next, decide, clear, add, remove, revert, parse, merge, corrections, restoreMessage};

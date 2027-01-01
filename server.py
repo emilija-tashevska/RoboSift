@@ -109,16 +109,16 @@ def analyze_job(key, repo, upload=None):
             try:runner.wait(timeout=15)
             except subprocess.TimeoutExpired:runner.kill()
 
-def export_job(key, report, selected, destination, token):
+def export_job(key, report, selection, destination, token):
     try:
-        folder = dataset_io.build_subset(report, selected, lambda msg: publish(key, message=msg))
+        folder = dataset_io.build_subset(report, selection, lambda msg: publish(key, message=msg))
         download = "/api/exports/" + folder.name + ".zip"
         publish(key, download=download)
         hub_url = None
         if destination:
             publish(key, message="Uploading the selected recordings to a new private Hugging Face dataset…")
             hub_url = dataset_io.publish_subset(folder, destination, token)
-        publish(key, status="done", message=f"{len(selected)} episodes exported.", url=hub_url)
+        publish(key, status="done", message=f"{len(selection['rows'])} episodes exported.", url=hub_url)
     except Exception as err:
         message = str(err) if isinstance(err, ValueError) else "The export could not finish. Check the dataset, disk space and connection."
         publish(key, status="error", message=message[:300])
@@ -237,7 +237,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if self.path == "/api/analyze":
                     repo = core.parse_repo(data["url"])
                 else:
-                    report, selected = dataset_io.export_selection(data)
+                    report, selection = dataset_io.export_selection(data)
                     destination = data.get("destination", "")
                     if destination:
                         destination = core.parse_repo(destination)
@@ -267,7 +267,7 @@ class Handler(SimpleHTTPRequestHandler):
             elif self.path == "/api/analyze":
                 target, args = analyze_job, (key, repo)
             else:
-                target, args = export_job, (key, report, selected, destination, token)
+                target, args = export_job, (key, report, selection, destination, token)
             threading.Thread(target=target, args=args, daemon=True).start()
             return self.json_reply(202, {"job":key})
         except (ValueError, TypeError, AttributeError, KeyError, OSError, RuntimeError, zipfile.BadZipFile) as err:

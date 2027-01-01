@@ -36,6 +36,7 @@ function saveReviews(log) {
 function refreshReviews() {
   if (view === 'explore') renderExplore();
   else if (view === 'review') renderReviewPage();
+  else if (view === 'collections') renderCollectionsPage();
   else renderDecision();
 }
 function changeReviews(log, message) {
@@ -48,11 +49,13 @@ function changeReviews(log, message) {
     focusHeading();
   }});
 }
-const focusHeading = () => $({explore:'results-count', review:'review-title', episode:'task-title'}[view]).focus({preventScroll:true});
+const focusHeading = () => $({explore:'results-count', review:'review-title', collections:'collections-title', episode:'task-title'}[view]).focus({preventScroll:true});
 
 function sendToReview(ids) {
   if (!ids.length) return;
   changeReviews(Reviews.add(reviewLog, ids), `${ids.length} ${ids.length === 1 ? 'episode' : 'episodes'} sent to review.`);
+  picked.clear();
+  if (view === 'explore') renderResults();
   focusHeading();
 }
 function decide(status, details) {
@@ -172,7 +175,7 @@ function renderReviewPage() {
     status.append(el('span', decisionNames[item.status], 'tag decided ' + item.status));
     return reviewRow(episodes.get(item.id), [status, el('td', [item.reason ? Reviews.REASONS[item.reason] : '', item.note].filter(Boolean).join(': ') || '—')]);
   }));
-  $('backup-download').disabled = !decided.length && !reviewLog.added.length && !reviewLog.removed.length && !Object.keys(overrides).length;
+  $('backup-download').disabled = !decided.length && !reviewLog.added.length && !reviewLog.removed.length && !Object.keys(overrides).length && !collectionList.length;
 }
 function showReviewPage() {
   const returning = view === 'episode' ? currentId : null;
@@ -186,7 +189,7 @@ function showReviewPage() {
 
 function downloadBackup() {
   const backup = {kind:BACKUP_KIND, version:1, dataset:report.repo, revision:report.revision, scorer_version:report.version,
-    saved_at:new Date().toISOString(), reviews:reviewLog, corrections:overrides};
+    saved_at:new Date().toISOString(), reviews:reviewLog, corrections:overrides, collections:collectionList};
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'})), link = el('a');
   link.href = url;
   link.download = report.repo.split(/[/:]/).pop() + '-reviews.json';
@@ -207,10 +210,12 @@ async function restoreBackup(file) {
   const scores = Reviews.corrections(backup.corrections, report.episodes, overrides, backup.scorer_version === report.version);
   // The score is worked out again here, never taken from the file.
   for (const [id, correction] of Object.entries(scores.usable)) overrides[id] = {...correction, ...labelScore(correction)};
-  const stored = saveReviews(merged.log) && (!Object.keys(scores.usable).length || storeEdits());
+  const groups = Collections.merge(collectionList, Collections.parse(backup.collections, knownIds()));
+  const stored = saveReviews(merged.log) && saveCollections(groups.list) && (!Object.keys(scores.usable).length || storeEdits());
   renderReport();
   renderDecision();
-  if (stored) notify(Reviews.restoreMessage(merged, scores), {label:'Close', keep:true, run:focusHeading});
+  refreshCollections();
+  if (stored) notify(Reviews.restoreMessage(merged, scores, groups), {label:'Close', keep:true, run:focusHeading});
 }
 
 function reviewKeys(event) {
