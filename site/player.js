@@ -27,6 +27,7 @@ const Player = (() => {
   const T = PlayerTiming, SLOW_AFTER = 8000;
   let panes = [], length = 0, fps = 15, speed = 1, target = 0, playing = false, focus = 0;
   let loadId = 0, frame = 0, waitingSince = 0;
+  let sensors = null, readouts = [], showJoints = false;
 
   const usable = () => panes.filter(pane => !pane.failed);
   // The camera that sets the clock. One that stopped loading must not freeze it.
@@ -113,7 +114,8 @@ const Player = (() => {
     $('time').textContent = T.label(shown) + ' / ' + T.label(length);
     $('timeline').style.setProperty('--played', share * 100 + '%');
     $('scrubber').value = end ? length : T.frameAt(at, length, fps) / fps;
-    $('scrubber').setAttribute('aria-valuetext', `${T.label(shown)} of ${T.label(length)}`);
+    const gripper = renderSensors(at);
+    $('scrubber').setAttribute('aria-valuetext', `${T.label(shown)} of ${T.label(length)}${gripper ? '. Gripper ' + gripper.toLowerCase() : ''}`);
     $('play').textContent = playing ? 'Ⅱ' : '▶';
     $('play').setAttribute('aria-label', playing ? 'Pause recording' : 'Play recording');
     $('stage').classList.toggle('playing', playing);
@@ -162,13 +164,14 @@ const Player = (() => {
     }
   }
   // cameras: [{name, src, start, poster}]
-  function load({cameras, duration, rate, trace, lead:still = 0, tail = 0, evidence, message}) {
+  function load({cameras, duration, rate, trace, lead:still = 0, tail = 0, evidence, message, sensors:readings}) {
     clear();
     const id = loadId;
     length = Number(duration) || 0;
     fps = rate > 0 ? rate : 15;
     $('scrubber').max = length;
     $('scrubber').step = 1 / fps;
+    loadSensors(readings, id);
     drawTimeline(trace, T.still(still, tail, length), evidence);
     if (!cameras.length) { showEmpty(message); render(0); return; }
     $('video-empty').hidden = true;
@@ -221,6 +224,58 @@ const Player = (() => {
     $('mark-evidence').textContent = 'Evidence ' + T.label(evidence);
     $('mark-evidence').onclick = () => jump(evidence);
   }
+  // readings: a promise of sensor data, or nothing when this dataset has none.
+  async function loadSensors(readings, id) {
+    sensors = null; readouts = [];
+    $('sensor-rows').replaceChildren();
+    $('sensor-rows').hidden = $('joints-toggle').hidden = true;
+    $('sensor-note').textContent = '';
+    if (!readings) return;
+    addRow('Gripper').value.textContent = 'Loading…';
+    $('sensor-rows').hidden = false;
+    try {
+      const data = Sensors.parse(await readings, length);
+      if (id !== loadId) return;
+      sensors = data;
+      drawSensors();
+    } catch {
+      if (id !== loadId) return;
+      $('sensor-rows').hidden = true;
+      $('sensor-note').textContent = '. Gripper and joint readings could not be loaded.';
+    }
+  }
+  function addRow(name, path) {
+    const NS = 'http://www.w3.org/2000/svg', row = el('div', undefined, 'sensor-row'), head = el('div', undefined, 'sensor-head'), value = el('b');
+    const svg = document.createElementNS(NS, 'svg'), shape = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 1000 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    if (path) shape.setAttribute('d', path);
+    svg.append(shape);
+    head.append(el('span', name), value);
+    row.append(head, svg);
+    $('sensor-rows').append(row);
+    return {value};
+  }
+  function drawSensors() {
+    $('sensor-rows').replaceChildren();
+    readouts = [{...addRow('Gripper', Sensors.line(sensors.gripper, 0, 1)), values:sensors.gripper, text:Sensors.gripperText}];
+    const ranges = Sensors.jointRanges(sensors.joints);
+    $('sensor-note').textContent = showJoints ? `. Every joint chart covers ${Math.round(ranges[0][1] - ranges[0][0])}° from bottom to top.` : '';
+    if (showJoints) ranges.forEach(([low, high], i) => {
+      readouts.push({...addRow('Joint ' + (i + 1), Sensors.line(sensors.joints[i], low, high)), values:sensors.joints[i], text:Sensors.jointText});
+    });
+    $('joints-toggle').hidden = false;
+    $('joints-toggle').textContent = showJoints ? 'Hide joints' : 'Show joints';
+    $('joints-toggle').setAttribute('aria-expanded', String(showJoints));
+    render();
+  }
+  function renderSensors(at) {
+    if (!sensors) return '';
+    const now = Sensors.frameAt(sensors, at);
+    for (const {value, values, text} of readouts) value.textContent = text(values[now]);
+    return Sensors.gripperText(sensors.gripper[now]);
+  }
   function jump(to) { if (playing) pause(); seek(to); }
   const stepFrames = count => jump(T.middle(T.frameAt(time(), length, fps) + count, length, fps));
 
@@ -239,6 +294,7 @@ const Player = (() => {
     $('play').onclick = toggle;
     $('back-frame').onclick = () => stepFrames(-1);
     $('next-frame').onclick = () => stepFrames(1);
+    $('joints-toggle').onclick = () => { showJoints = !showJoints; drawSensors(); };
     $('scrubber').oninput = event => jump(event.target.valueAsNumber);
     $('speed').onchange = event => { speed = Number(event.target.value); panes.forEach(pane => { pane.video.playbackRate = speed; }); };
     $('expand').onclick = () => {

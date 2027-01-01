@@ -68,6 +68,7 @@ function renderReport(){
   if(view==='explore')renderExplore();
   if(view==='review')renderReviewPage();
   if(view==='collections')renderCollectionsPage();
+  refreshExport();
 }
 function pill(label,small=false){return el('span',label,'pill '+label.toLowerCase()+(small?' table-pill':''));}
 function neighbors(){
@@ -75,6 +76,12 @@ function neighbors(){
   let list=browseIds.map(byId);
   if(!list.some(r=>r.id===currentId))list=[...report.episodes].sort((a,b)=>a.id-b.id);
   return {list,idx:list.findIndex(r=>r.id===currentId),filtered:list.length<report.episodes.length};
+}
+// Only the bundled DROID-100 recordings come with readings. They were checked against this exact revision.
+function readSensors(r){
+  const demo=window.TAKECHECK_DEMO;
+  if(report.repo!==demo.repo || report.revision!==demo.revision || location.protocol==='file:')return null;
+  return fetch('sensors/ep-'+epId(r.id)+'.json').then(response=>{if(!response.ok)throw new Error('Unavailable.');return response.json();});
 }
 function showEpisode(id){
   const r=read(id); currentId=id;
@@ -98,7 +105,7 @@ function showEpisode(id){
   Player.load({
     cameras:r.views.map((src,i)=>({src,name:r.cameraNames?.[i] || cameraNames[i] || 'Camera '+(i+1),
       start:Number(r.viewStarts?.[i]) || 0,poster:i===0 ? r.poster : ''})),
-    duration:r.duration,rate:report.fps,trace:r.motionTrace,lead:r.lead,tail:r.tail,evidence:r.evidence,message:r.reason
+    duration:r.duration,rate:report.fps,trace:r.motionTrace,lead:r.lead,tail:r.tail,evidence:r.evidence,message:r.reason,sensors:readSensors(r)
   });
   renderAssessment();renderDecision();renderMembership();
 }
