@@ -37,17 +37,23 @@ test('a correction settles a disagreement between scorer passes', () => {
   assert.deepEqual(ids({disagree:true}), [1]);
   assert.equal(F.passesDisagree({...episodes[1], corrected:true}), false);
 });
+test('filters by the decision a person made', () => {
+  const list = [{...episodes[0], decision:'approved'}, {...episodes[1], decision:'waiting'}, episodes[2]];
+  const found = decision => F.apply(list, {...F.defaults(), decision}).map(ep => ep.id);
+  assert.deepEqual(found(['approved']), [0]);
+  assert.deepEqual(found(['waiting', 'none']), [1, 2]);
+});
 test('counts keep the other filters but ignore their own', () => {
   const state = {...F.defaults(), rating:['Good'], outcome:['success']};
   assert.deepEqual(F.counts(episodes, state, 'rating'), {Excellent:1, Good:1, Bad:0, Review:0, Unscored:0});
   assert.equal(F.counts(episodes, state, 'outcome').failure, 0);
 });
 test('links restore the same filters', () => {
-  const state = {...F.defaults(), q:'the cup & pot', rating:['Good', 'Bad'], outcome:['none'], score:[null, 50.5],
+  const state = {...F.defaults(), q:'the cup & pot', rating:['Good', 'Bad'], outcome:['none'], decision:['rejected'], score:[null, 50.5],
     duration:[3, null], disagree:true, sort:'longest', layout:'table'};
   assert.deepEqual(F.fromParams(new URLSearchParams(String(F.toParams(state)))), state);
   assert.equal(String(F.toParams(F.defaults())), '');
-  assert.equal(F.activeCount(state), 6);
+  assert.equal(F.activeCount(state), 7);
 });
 test('unknown values in a link are ignored', () => {
   const state = F.fromParams(new URLSearchParams('rating=Great,Good&score=x-5&sort=random&layout=__proto__&visibility=-'));

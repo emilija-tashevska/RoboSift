@@ -1,0 +1,66 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('../site/reviews.js');
+
+const episodes = [
+  {id:0, outcome:'success'},
+  {id:1, outcome:'success', sequenceOutcome:'failure'},
+  {id:2, outcome:'unclear'},
+  {id:3},
+  {id:4, outcome:'unclear'},
+];
+const known = new Set(episodes.map(ep => ep.id));
+const at = day => new Date(Date.UTC(2026, 0, day));
+const ids = list => list.map(item => item.id);
+
+test('the queue starts with unclear outcomes, then disagreements, then added episodes', () => {
+  assert.deepEqual(ids(R.queue(episodes, R.empty())), [2, 4, 1]);
+  assert.deepEqual(ids(R.queue(episodes, R.add(R.empty(), [3, 2]))), [2, 4, 1, 3]);
+});
+test('removing keeps a suggested episode out until it is added again', () => {
+  const log = R.remove(R.empty(), 2);
+  assert.deepEqual(ids(R.queue(episodes, log)), [4, 1]);
+  assert.deepEqual(ids(R.queue(episodes, R.add(log, [2]))), [2, 4, 1]);
+});
+test('a rejection needs a reason, and "something else" needs a note', () => {
+  assert.throws(() => R.decide(R.empty(), 1, 'rejected'), /reason/);
+  assert.throws(() => R.decide(R.empty(), 1, 'rejected', {reason:'toString'}), /reason/);
+  assert.throws(() => R.decide(R.empty(), 1, 'rejected', {reason:'other', note:'  '}), /note/);
+  assert.equal(R.decide(R.empty(), 1, 'rejected', {reason:'other', note:' dropped '}).decisions[1].note, 'dropped');
+});
+test('changes return a new log, so the old one can be restored', () => {
+  const before = R.empty();
+  R.decide(before, 1, 'approved');
+  R.add(before, [3]);
+  R.remove(before, 2);
+  assert.deepEqual(before, R.empty());
+});
+test('next moves forward, wraps round, and leaves out decided and skipped episodes', () => {
+  let log = R.empty();
+  assert.equal(R.next(episodes, log, null), 2);
+  assert.equal(R.next(episodes, log, 2), 4);
+  assert.equal(R.next(episodes, log, 1), 2);
+  assert.equal(R.next(episodes, log, 1, new Set([2])), 4);
+  log = R.decide(R.decide(log, 2, 'approved'), 4, 'approved');
+  assert.equal(R.next(episodes, log, 1), null);
+  assert.deepEqual(ids(R.waiting(episodes, log)), [1]);
+});
+test('saved data survives a round trip and bad entries are dropped', () => {
+  const log = R.decide(R.add(R.remove(R.empty(), 4), [3]), 1, 'rejected', {reason:'task', note:'missed'}, at(2));
+  assert.deepEqual(R.parse(JSON.parse(JSON.stringify(log)), known), log);
+  const bad = {added:[3, 99, '3', 3], removed:'x', decisions:{99:{status:'approved', at:at(1)}, 0:{status:'maybe', at:'2026-01-01'},
+    1:{status:'rejected', at:'2026-01-01'}, 2:{status:'approved', at:'never'}, 3:null, 4:{status:'approved'}}};
+  assert.deepEqual(R.parse(bad, known), {added:[3], removed:[], decisions:{}});
+  assert.deepEqual(R.parse(null, known), R.empty());
+});
+test('restoring a backup keeps the newer decision and local queue choices', () => {
+  const mine = R.decide(R.decide(R.remove(R.empty(), 2), 0, 'approved', {}, at(5)), 1, 'approved', {}, at(1));
+  let backup = R.decide(R.empty(), 0, 'rejected', {reason:'task'}, at(3));
+  backup = R.add(R.decide(R.decide(backup, 1, 'rejected', {reason:'task'}, at(4)), 4, 'approved', {}, at(1)), [2, 3]);
+  const {log, restored, kept} = R.merge(mine, backup);
+  assert.deepEqual([restored, kept], [2, 1]);
+  assert.deepEqual(Object.values(log.decisions).map(d => d.status), ['approved', 'rejected', 'approved']);
+  assert.deepEqual([log.added, log.removed], [[3], [2]]);
+  assert.deepEqual(R.merge(log, backup).restored, 0);
+});
