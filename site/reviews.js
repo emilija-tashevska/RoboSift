@@ -33,6 +33,11 @@ const Reviews = (() => {
     }
     return [...groups.unclear, ...groups.disagree, ...groups.added];
   }
+  // Everything in review: the queue, then episodes that were decided without being queued.
+  function list(episodes, log) {
+    const ids = queue(episodes, log).map(item => item.id), queued = new Set(ids);
+    return [...ids, ...episodes.map(ep => ep.id).filter(id => log.decisions[id] && !queued.has(id))];
+  }
   const waiting = (episodes, log) => queue(episodes, log).filter(item => !log.decisions[item.id]);
   const statusOf = (log, id, queued) => log.decisions[id]?.status || (queued.has(id) ? 'waiting' : 'none');
 
@@ -73,8 +78,25 @@ const Reviews = (() => {
     return result;
   }
 
+  // Undo one change on top of the current log, leaving alone whatever was changed since, such as in another tab.
+  function revert(log, before, after) {
+    const result = copy(log), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const id of new Set([...Object.keys(before.decisions), ...Object.keys(after.decisions)])) {
+      if (same(before.decisions[id], after.decisions[id]) || !same(log.decisions[id], after.decisions[id])) continue;
+      if (before.decisions[id]) result.decisions[id] = before.decisions[id]; else delete result.decisions[id];
+    }
+    const place = (source, id) => source.added.includes(id) ? 'added' : source.removed.includes(id) ? 'removed' : null;
+    for (const id of new Set([...before.added, ...before.removed, ...after.added, ...after.removed])) {
+      const was = place(before, id), became = place(after, id);
+      if (was === became || place(log, id) !== became) continue;
+      if (became) result[became] = result[became].filter(item => item !== id);
+      if (was) result[was].push(id);
+    }
+    return result;
+  }
+
   // Saved data and backup files can be edited by hand. Keep only what is well formed and in this dataset.
-  function parse(raw, known) {
+  function parse(raw, known, now = new Date()) {
     const log = empty(), ids = list => Array.isArray(list) ? [...new Set(list.filter(id => known.has(id)))] : [];
     if (!raw || typeof raw !== 'object') return log;
     log.removed = ids(raw.removed);
@@ -82,8 +104,10 @@ const Reviews = (() => {
     for (const [key, saved] of Object.entries(raw.decisions && typeof raw.decisions === 'object' ? raw.decisions : {})) {
       const id = Number(key);
       if (!known.has(id) || !saved || !['approved', 'rejected'].includes(saved.status)) continue;
-      const at = new Date(typeof saved.at === 'string' ? saved.at : NaN);
+      let at = new Date(typeof saved.at === 'string' ? saved.at : NaN);
       if (Number.isNaN(at.getTime())) continue;
+      // A date in the future is wrong, and must not beat decisions made after it. Allow a day for clocks that differ.
+      if (at - now > 864e5) at = new Date(0);
       try { log.decisions[id] = decide(empty(), id, saved.status, {reason:saved.reason, note:typeof saved.note === 'string' ? saved.note : ''}, at).decisions[id]; }
       catch { /* A rejection without a valid reason is not a usable decision. */ }
     }
@@ -103,7 +127,7 @@ const Reviews = (() => {
     result.removed = [...log.removed, ...backup.removed.filter(id => !mentioned.has(id))];
     return {log:result, restored, kept};
   }
-  return {REASONS, WHY, NOTE_LIMIT, empty, queue, waiting, statusOf, next, decide, clear, add, remove, parse, merge};
+  return {REASONS, WHY, NOTE_LIMIT, empty, queue, list, waiting, statusOf, next, decide, clear, add, remove, revert, parse, merge};
 })();
 
 if (typeof module !== 'undefined') module.exports = Reviews;

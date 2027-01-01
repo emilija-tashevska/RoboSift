@@ -64,3 +64,23 @@ test('restoring a backup keeps the newer decision and local queue choices', () =
   assert.deepEqual([log.added, log.removed], [[3], [2]]);
   assert.deepEqual(R.merge(log, backup).restored, 0);
 });
+test('undo reverses one change and keeps what another tab saved since', () => {
+  const before = R.decide(R.empty(), 3, 'approved', {}, at(1)), after = R.decide(before, 0, 'approved', {}, at(2));
+  const later = R.decide(after, 1, 'approved', {}, at(3));
+  assert.deepEqual(Object.keys(R.revert(later, before, after).decisions), ['1', '3']);
+  const changed = R.decide(after, 0, 'rejected', {reason:'task'}, at(4));
+  assert.deepEqual(R.revert(changed, before, after), changed);
+  const sent = R.add(R.remove(R.empty(), 2), [2, 3]);
+  const undone = R.revert(R.decide(sent, 3, 'approved', {}, at(5)), R.remove(R.empty(), 2), sent);
+  assert.deepEqual([undone.added, undone.removed, Object.keys(undone.decisions)], [[], [2], ['3']]);
+});
+test('the review list includes episodes decided without being queued', () => {
+  const log = R.decide(R.decide(R.empty(), 3, 'approved'), 2, 'approved');
+  assert.deepEqual(R.list(episodes, log), [...ids(R.queue(episodes, log)), 3]);
+});
+test('a decision dated in the future loses to one made today', () => {
+  const raw = {decisions:{0:{status:'rejected', reason:'task', at:'2999-01-01T00:00:00.000Z'}}};
+  const mine = R.decide(R.empty(), 0, 'approved');
+  assert.equal(R.merge(mine, R.parse(raw, known)).log.decisions[0].status, 'approved');
+  assert.equal(R.parse(raw, known).decisions[0].status, 'rejected');
+});

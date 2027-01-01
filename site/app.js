@@ -23,6 +23,8 @@ function notify(message,action){
 function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');
   restoreLiveScores(data);
+  // An Undo belongs to the dataset it was offered for.
+  if($('toast').querySelector('button'))$('toast').hidden=true;
   report=data; overrides={};
   openReports.set(datasetKey(),data);
   try {
@@ -47,6 +49,7 @@ function loadReport(data){
 }
 function all(){return report.episodes.map(r=>read(r.id));}
 function renderReport(){
+  useReviews(reviewLog); // A new score can put an episode in the queue.
   const episodes=all(), rated=episodes.filter(r=>r.score!==null).length;
   const review=episodes.filter(r=>r.label==='Review').length;
   const skipped=episodes.length-rated-review;
@@ -62,6 +65,7 @@ function renderReport(){
   $('shortlist-count').textContent=episodes.filter(r=>r.label==='Excellent'||r.label==='Good').length;
   $('pick-unscored').hidden=!episodes.some(ep=>canLaunchScore(ep,report));
   if(view==='explore')renderExplore();
+  if(view==='review')renderReviewPage();
 }
 function pill(label,small=false){return el('span',label,'pill '+label.toLowerCase()+(small?' table-pill':''));}
 function neighbors(){

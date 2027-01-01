@@ -5,13 +5,20 @@ const BACKUP_KIND = 'robosift-review-backup';
 const decisionNames = {approved:'Approved', rejected:'Rejected', waiting:'Waiting', none:'No decision'};
 const shortWhy = {unclear:'Outcome unclear', disagree:'Scorer checks disagree', added:'Added by you'};
 let reviewLog = Reviews.empty(), reviewStatus = new Map(), skippedReviews = new Set(), reviewing = false, decisionFor = null;
+// Reviews that browser storage refused, by dataset, so switching datasets or tabs does not drop them.
+const unsavedReviews = new Map();
+// A double click or double key press must not also decide the episode that opens next.
+const SETTLE_MS = 500;
+let decidedAt = -SETTLE_MS;
+const settling = () => performance.now() - decidedAt < SETTLE_MS;
 
 const reviewKey = () => 'robosift/reviews/v1/' + JSON.stringify([report.repo, report.revision]);
 const knownIds = () => new Set(report.episodes.map(ep => ep.id));
 function readReviews() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(reviewKey())); } catch { /* Start empty without usable storage. */ }
-  useReviews(Reviews.parse(saved, knownIds()));
+  const log = Reviews.parse(saved, knownIds()), unsaved = unsavedReviews.get(reviewKey());
+  useReviews(unsaved ? Reviews.merge(unsaved, log).log : log);
 }
 function useReviews(log) {
   reviewLog = log;
@@ -23,8 +30,8 @@ function useReviews(log) {
 }
 function saveReviews(log) {
   useReviews(log);
-  try { localStorage.setItem(reviewKey(), JSON.stringify(log)); return true; }
-  catch { notify('Browser storage is unavailable. Download a backup to keep these reviews.'); return false; }
+  try { localStorage.setItem(reviewKey(), JSON.stringify(log)); unsavedReviews.delete(reviewKey()); return true; }
+  catch { unsavedReviews.set(reviewKey(), log); notify('Browser storage is unavailable. Download a backup to keep these reviews.'); return false; }
 }
 function refreshReviews() {
   if (view === 'explore') renderExplore();
@@ -32,37 +39,44 @@ function refreshReviews() {
   else renderDecision();
 }
 function changeReviews(log, message) {
-  const before = reviewLog, dataset = report;
+  const before = reviewLog;
   const saved = saveReviews(log);
   refreshReviews();
   if (saved && message) notify(message, {label:'Undo', run:() => {
-    if (report !== dataset) return;
-    saveReviews(before);
+    saveReviews(Reviews.revert(reviewLog, before, log));
     refreshReviews();
+    focusHeading();
   }});
 }
+const focusHeading = () => $({explore:'results-count', review:'review-title', episode:'task-title'}[view]).focus({preventScroll:true});
 
 function sendToReview(ids) {
   if (!ids.length) return;
   changeReviews(Reviews.add(reviewLog, ids), `${ids.length} ${ids.length === 1 ? 'episode' : 'episodes'} sent to review.`);
+  focusHeading();
 }
 function decide(status, details) {
-  const id = currentId, before = reviewLog, dataset = report;
+  if (settling()) return;
+  const id = currentId, before = reviewLog;
   let log;
   try { log = Reviews.decide(reviewLog, id, status, details); }
   catch (error) { $('reject-error').textContent = error.message; return; }
   const saved = saveReviews(log);
+  decidedAt = performance.now();
   skippedReviews.delete(id);
   closeReject();
-  if (reviewing) advance(id); else renderDecision();
+  if (reviewing) advance(id);
+  else { renderDecision(); if (status === 'rejected') $('decide-rejected').focus(); }
   if (saved) notify(`Episode ${epId(id)} ${decisionNames[status].toLowerCase()}.`, {label:'Undo', run:() => {
-    if (report !== dataset) return;
-    saveReviews(before);
+    decidedAt = -SETTLE_MS;
+    saveReviews(Reviews.revert(reviewLog, before, log));
     if (view === 'episode') openEpisode(id); else refreshReviews();
+    focusHeading();
   }});
 }
 function skipReview() {
-  if (!reviewing) return;
+  if (!reviewing || settling()) return;
+  decidedAt = performance.now();
   skippedReviews.add(currentId);
   closeReject();
   advance(currentId);
@@ -208,7 +222,7 @@ async function restoreBackup(file) {
   for (const id of fresh) overrides[id] = incoming[id];
   const stored = saveReviews(log) && (!fresh.length || storeEdits());
   renderReport();
-  refreshReviews();
+  renderDecision();
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   if (stored) notify(`Restored ${plural(restored, 'decision')} and ${plural(fresh.length, 'score correction')}.`
     + (kept ? ` Kept ${plural(kept, 'newer decision')} already here.` : ''));

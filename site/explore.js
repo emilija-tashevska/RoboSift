@@ -81,7 +81,7 @@ function showExplore() {
 // Previous and next follow the list the episode was opened from: the review queue or the filtered results.
 function enterEpisode(id, inReview) {
   if (view !== 'episode' || reviewing !== inReview || !browseIds.includes(id)) {
-    browseIds = (inReview ? Reviews.queue(report.episodes, reviewLog) : ordered()).map(ep => ep.id);
+    browseIds = inReview ? Reviews.list(report.episodes, reviewLog) : ordered().map(ep => ep.id);
   }
   setView('episode');
   reviewing = inReview;
