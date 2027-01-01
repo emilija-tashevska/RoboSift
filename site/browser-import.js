@@ -157,7 +157,7 @@
         for (const pending of previous.urls.values()) pending.then(url => URL.revokeObjectURL(url)).catch(()=>{});
         await previous.reader.close();
       }
-      return {id:source.revision.slice(0,16),repo:source.repo,revision:source.revision,version:'browser-import-1',robot:'Franka Panda · DROID format',episodes:episodes.sort((a,b)=>a.id-b.id)};
+      return {id:source.revision.slice(0,16),repo:source.repo,revision:source.revision,version:'browser-import-1',fps:info.fps,robot:'Franka Panda · DROID format',episodes:episodes.sort((a,b)=>a.id-b.id)};
     } catch (error) {
       await source.reader?.close();
       throw error;

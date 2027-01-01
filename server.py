@@ -158,7 +158,46 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/api/jobs/"):
             with lock: job=dict(jobs.get(path.rsplit("/",1)[-1],{}))
             return self.json_reply(200 if job else 404,job or {"message":"Unknown analysis."})
-        super().do_GET()
+        if not self.send_video_range(): super().do_GET()
+    def send_video_range(self):
+        # Browsers can only seek in a recording when the server returns the part they ask for.
+        wanted = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", self.headers.get("Range", "").strip())
+        file = Path(self.translate_path(self.path))
+        if not wanted or not any(wanted.groups()) or file.suffix != ".mp4" or not file.is_file():
+            return False
+        size = file.stat().st_size
+        first, last = wanted.groups()
+        if first:
+            start, end = int(first), min(int(last), size - 1) if last else size - 1
+        else:
+            start, end = max(0, size - int(last)), size - 1
+        if first and last and int(last) < int(first):
+            return False
+        if start >= size:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        self.send_response(206)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        left = end - start + 1
+        with file.open("rb") as stream:
+            stream.seek(start)
+            try:
+                while left:
+                    chunk = stream.read(min(left, 65536))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True  # The browser moved to another part of the recording.
+        return True
     def do_POST(self):
         if not self.local_host():return self.send_error(403)
         origin=self.headers.get("Origin")

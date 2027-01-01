@@ -8,8 +8,8 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 
 ## A one-minute demo
 
-1. Open the workspace. **Explore** shows every episode: filter by rating, outcome, score, visibility or duration, and copy the address to return to the same view. Open an episode, play it, then switch from an exterior camera to the wrist view at the same point in the recording.
-2. Click the timestamp beside **Completion evidence** to inspect the model’s judgment. The movement trace also lets you seek.
+1. Open the workspace. **Explore** shows every episode: filter by rating, outcome, score, visibility or duration, and copy the address to return to the same view. Open an episode, play it, then select a smaller camera to make it large. All three cameras stay on the same moment.
+2. Select the yellow **Evidence** marker on the timeline to see the moment behind the model’s judgment. Click anywhere on the arm movement to jump there. Space plays or pauses, the arrow keys step one frame, and 1 to 3 pick the large camera.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
 5. Select **Export shortlist** to save Good and Excellent episode IDs and their scores. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.

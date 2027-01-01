@@ -31,7 +31,7 @@ function setView(next) {
   $('explore-view').hidden = view !== 'explore';
   $('episode-view').hidden = view !== 'episode';
   $('nav-explore').toggleAttribute('data-current', view === 'explore');
-  if (view === 'explore') { video.pause(); $('nav-explore').setAttribute('aria-current', 'page'); }
+  if (view === 'explore') { Player.pause(); $('nav-explore').setAttribute('aria-current', 'page'); }
   else $('nav-explore').removeAttribute('aria-current');
 }
 function changeRoute() {
