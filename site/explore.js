@@ -21,7 +21,8 @@ function routeHash(episode = null, page = view, inReview = reviewing) {
   const params = EpisodeFilters.toParams(filters);
   if (datasetKey()) params.set('report', datasetKey());
   if (episode !== null) params.set('episode', episode);
-  if (page === 'review' || (episode !== null && inReview)) params.set('view', 'review');
+  if (page === 'collections') params.set('view', 'collections');
+  else if (page === 'review' || (episode !== null && inReview)) params.set('view', 'review');
   return '#' + params;
 }
 function writeRoute(push = false, state = history.state) {
@@ -33,8 +34,9 @@ function setView(next) {
   $('explore-view').hidden = view !== 'explore';
   $('episode-view').hidden = view !== 'episode';
   $('review-view').hidden = view !== 'review';
+  $('collections-view').hidden = view !== 'collections';
   if (view !== 'episode') { Player.pause(); reviewing = false; }
-  for (const name of ['explore', 'review']) {
+  for (const name of ['explore', 'review', 'collections']) {
     const link = $('nav-' + name);
     link.toggleAttribute('data-current', view === name);
     if (view === name) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
@@ -63,10 +65,15 @@ function applyRoute() {
   const next = EpisodeFilters.fromParams(params);
   if (String(EpisodeFilters.toParams(next)) !== String(EpisodeFilters.toParams(filters))) page = 0;
   filters = next;
+  if (filters.collection && !openCollection()) {
+    filters.collection = '';
+    notify('That collection is not saved in this browser.');
+  }
   const id = /^\d+$/.test(params.get('episode') || '') ? Number(params.get('episode')) : null;
   if (id !== null && byId(id)) {
     enterEpisode(id, params.get('view') === 'review');
   } else if (params.get('view') === 'review') showReviewPage();
+  else if (params.get('view') === 'collections') showCollectionsPage();
   else showExplore();
 }
 function showExplore() {
@@ -101,7 +108,9 @@ function leaveEpisode() {
   openPage(page);
 }
 function openPage(page) {
-  if (page === 'review') showReviewPage(); else showExplore();
+  if (page === 'review') showReviewPage();
+  else if (page === 'collections') showCollectionsPage();
+  else showExplore();
   writeRoute(true, null);
 }
 
@@ -112,6 +121,7 @@ function changeFilters(patch) {
   writeRoute();
 }
 function renderExplore() {
+  $('shortlist-count').textContent = exportChoice(filters.collection).included.length;
   renderFacets();
   renderActive();
   renderResults();
@@ -150,6 +160,7 @@ function renderActive() {
     button.onclick = () => { changeFilters(patch); $('results-count').focus({preventScroll:true}); };
     row.append(button);
   };
+  if (filters.collection) token('Collection: ' + openCollection().name, {collection:''});
   if (filters.q.trim()) token(`“${filters.q.trim()}”`, {q:''});
   for (const [key, names] of Object.entries(optionNames)) for (const value of filters[key]) {
     token((key === 'outcome' && value === 'none' ? 'Outcome: ' : '') + names[value], {[key]:filters[key].filter(v => v !== value)});
@@ -248,21 +259,28 @@ function episodeCard(ep) {
   if (['approved', 'rejected'].includes(ep.decision)) foot.append(el('span', decisionNames[ep.decision], 'tag decided ' + ep.decision));
   foot.append(el('span', '#' + epId(ep.id), 'card-id'));
   body.append(title, foot);
-  card.append(box, body);
+  card.append(box, body, pickBox(ep));
   addPreview(card, box, ep);
   return card;
 }
 function episodeRow(ep) {
   const row = el('tr'), id = el('td'), rating = el('td');
-  id.append(episodeLink(ep, '#' + epId(ep.id)));
+  id.append(pickBox(ep), episodeLink(ep, '#' + epId(ep.id)));
   rating.append(pill(ep.label, true));
   row.append(id, el('td', ep.task || 'No task instruction', ep.task ? '' : 'missing'), el('td', stamp(ep.duration)), rating,
     el('td', ep.score ?? '—'), el('td', optionNames.outcome[ep.outcome || 'none']), el('td', ep.visibility ?? '—'), el('td', ep.decision === 'none' ? '—' : decisionNames[ep.decision]));
-  row.onclick = event => { if (!event.target.closest('a')) openEpisode(ep.id); };
+  row.onclick = event => { if (!event.target.closest('a, input')) openEpisode(ep.id); };
   return row;
 }
 function emptyState() {
-  const box = $('results-empty');
+  const box = $('results-empty'), item = openCollection();
+  if (item && !item.episodes.length) {
+    const browse = el('button', 'Show all episodes', 'secondary');
+    browse.type = 'button';
+    browse.onclick = clearFilters;
+    box.replaceChildren(el('h3', 'This collection is empty'), el('p', 'Filter or tick episodes in Explore, then add them to it.'), browse);
+    return;
+  }
   box.replaceChildren(el('h3', 'No episodes match these filters'));
   if (filters.rating.join() === 'Bad' && !all().some(ep => ep.label === 'Bad')) {
     box.append(el('p', 'No episodes in this report currently have a Bad rating.'));
@@ -298,12 +316,12 @@ function renderResults() {
   $('page-prev').disabled = !page;
   $('page-next').disabled = start + PAGE_SIZE >= list.length;
   $('export-note').hidden = list.length === total;
-  const fresh = sendable().length;
-  $('send-review').hidden = !fresh;
-  $('send-review').textContent = `Send ${fresh} to review`;
+  $('export-note').textContent = filters.collection ? 'Exports take this whole collection, without the episodes you rejected.'
+    : 'Exports take every Good, Excellent or approved episode, not only the ones shown here. Add results to a collection to export just those.';
+  renderActions();
 }
-// Results that are neither decided nor already in the queue.
-const sendable = () => ordered().filter(ep => ep.decision === 'none').map(ep => ep.id);
+// Ticked episodes, or all results, that are neither decided nor already in the queue.
+const sendable = () => targets().filter(ep => ep.decision === 'none').map(ep => ep.id);
 function turnPage(step) {
   page += step;
   renderResults();

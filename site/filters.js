@@ -11,7 +11,7 @@ const EpisodeFilters = (() => {
   const LAYOUTS = ['grid', 'table'];
   const LISTS = {rating:RATINGS, outcome:OUTCOMES, check:CHECKS, decision:DECISIONS};
 
-  const defaults = () => ({q:'', rating:[], outcome:[], check:[], decision:[], score:[null,null], visibility:[null,null],
+  const defaults = () => ({q:'', collection:'', rating:[], outcome:[], check:[], decision:[], score:[null,null], visibility:[null,null],
     duration:[null,null], disagree:false, sort:'best', layout:'grid'});
   const outcomeOf = ep => ep.outcome || 'none';
   const checkOf = ep => ep.corrected ? 'corrected' : ep.outcome ? 'automatic' : 'none';
@@ -27,6 +27,7 @@ const EpisodeFilters = (() => {
     for (const key of Object.keys(LISTS)) {
       if (key !== ignore && state[key].length && !state[key].includes(valueOf[key](ep))) return false;
     }
+    if (state.collection && !(ep.collections || []).includes(state.collection)) return false;
     if (RANGES.some(key => !inRange(ep[key], state[key]))) return false;
     if (ignore !== 'disagree' && state.disagree && !passesDisagree(ep)) return false;
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -54,11 +55,12 @@ const EpisodeFilters = (() => {
   }
   function activeCount(state) {
     return Object.keys(LISTS).reduce((sum, key) => sum + state[key].length, 0)
-      + RANGES.filter(key => state[key].some(v => v !== null)).length + (state.disagree ? 1 : 0);
+      + RANGES.filter(key => state[key].some(v => v !== null)).length + (state.disagree ? 1 : 0) + (state.collection ? 1 : 0);
   }
 
   function toParams(state) {
     const params = new URLSearchParams();
+    if (state.collection) params.set('collection', state.collection);
     if (state.q.trim()) params.set('q', state.q.trim());
     for (const key of Object.keys(LISTS)) if (state[key].length) params.set(key, state[key].join(','));
     for (const key of RANGES) if (state[key].some(v => v !== null)) params.set(key, state[key].map(v => v ?? '').join('-'));
@@ -71,6 +73,7 @@ const EpisodeFilters = (() => {
   function fromParams(params) {
     const state = defaults();
     state.q = (params.get('q') || '').slice(0, 200);
+    if (/^[a-f0-9]{12}$/.test(params.get('collection') || '')) state.collection = params.get('collection');
     for (const [key, options] of Object.entries(LISTS)) {
       const wanted = (params.get(key) || '').split(',');
       state[key] = options.filter(option => wanted.includes(option));

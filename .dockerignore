@@ -16,6 +16,8 @@ site/**
 !site/player.js
 !site/reviews.js
 !site/review-page.js
+!site/collections.js
+!site/collections-page.js
 !site/dataset-actions.css
 !site/dataset-actions.js
 !site/home.css

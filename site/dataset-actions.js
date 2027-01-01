@@ -1,9 +1,9 @@
 'use strict';
 const canConnect = document.documentElement.dataset.hosting !== 'static'
   && ['http:', 'https:'].includes(location.protocol);
-let service = null;
+let service = null, exporting = false;
+const canExportTraining = () => !!service?.ready && !report.browserImported;
 const trigger = document.querySelector('.analyze-trigger');
-const selectedForTraining = () => all().filter(r => ['Good','Excellent'].includes(r.label)).length;
 async function request(url, options) {
   const res = await fetch(url, options);
   let body;
@@ -25,9 +25,9 @@ async function follow(job, status, onUpdate) {
     await new Promise(resolve=>setTimeout(resolve,800));
   }
 }
-function showExport() {
+function showExport(choice = '') {
   if (!activeJob) { $('export-links').replaceChildren(); $('export-status').textContent=''; }
-  $('export-summary').textContent = selectedForTraining()+' Good and Excellent episodes will be included with their original actions, arm movements and camera recordings. Your saved corrections count toward the selection.';
+  if (!exporting) fillExportChoices(choice);
   $('training-export').showModal();
 }
 function exportLinks(state) {
@@ -41,15 +41,22 @@ function exportLinks(state) {
   }
 }
 async function runExport(destination, token) {
-  const status=$('export-status');$('start-export').disabled=true;$('export-links').replaceChildren();
+  const choice=$('export-choice').value;
+  const status=$('export-status');exporting=true;renderExportSummary();$('export-links').replaceChildren();
   status.textContent='Preparing your training selection…';
   try {
     const liveScores = Object.fromEntries(report.episodes.filter(ep=>ep.liveAssessment).map(ep=>[ep.id,
-      Object.fromEntries(['task','outcome','visibility','use','quality'].map(key=>[key,ep[key]]))]));
-    const {job}=await post('/api/export',{report:report.id,corrections:overrides,live_scores:liveScores,destination,token});
+      Object.fromEntries(['outcome','visibility','use','quality'].map(key=>[key,ep[key]]))]));
+    const item = Collections.find(collectionList, choice);
+    if (choice && !item) throw new Error('That collection was deleted. Choose another one.');
+    // Notes stay in this browser. The export records decisions and reasons only.
+    const corrections = Object.fromEntries(Object.entries(overrides).map(([id,{outcome,visibility,use,quality}])=>[id,{outcome,visibility,use,quality}]));
+    const decisions = Object.fromEntries(Object.entries(reviewLog.decisions).map(([id,{status,reason}])=>[id,{status,reason}]));
+    const {job}=await post('/api/export',{report:report.id,corrections,live_scores:liveScores,decisions,
+      ...(item && {collection:{name:item.name,episodes:item.episodes}}),destination,token});
     await follow(job,status,exportLinks);
   } catch (error) { status.textContent=error.message; }
-  finally { $('start-export').disabled=false; }
+  finally { exporting=false;renderExportSummary();refreshExport(); }
 }
 const selectedSource = () => document.querySelector('input[name="source-kind"]:checked').value;
 function setModes() {
@@ -68,7 +75,7 @@ function setModes() {
     : 'The vision model scores these recordings on the computer running the app.';
 }
 function syncExportButton() {
-  $('dataset-export').hidden = !service?.ready || !!report.browserImported;
+  $('dataset-export').hidden = !canExportTraining();
 }
 async function connectService() {
   if (canConnect) {
@@ -94,7 +101,7 @@ trigger.onclick=()=>{
   $('import').showModal();
   document.querySelector('input[name="source-kind"]:checked').focus();
 };
-$('dataset-export').onclick=showExport;
+$('dataset-export').onclick=()=>showExport(filters.collection);
 $('training-form').onsubmit=async e=>{
   e.preventDefault();
   if(activeJob){$('export-status').textContent='Wait for the current job to finish.';return;}

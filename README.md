@@ -12,8 +12,9 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 2. Select the yellow **Evidence** marker on the timeline to see the moment behind the model’s judgment. Click anywhere on the arm movement to jump there. Space plays or pauses, the arrow keys step one frame, and 1 to 3 pick the large camera.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
-5. Open **Review** for the episodes that most need a human look. Press A to approve, R to reject with a reason, or S to skip. In Explore, **Send to review** adds the filtered episodes. Decisions stay in this browser, so use **Download backup** to keep a copy. They do not change scores or exports yet.
-6. Select **Export shortlist** to save Good and Excellent episode IDs and their scores. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.
+5. Open **Review** for the episodes that most need a human look. Press A to approve, R to reject with a reason, or S to skip. In Explore, **Send to review** adds the filtered episodes. Decisions stay in this browser, so use **Download backup** to keep a copy. They do not change scores.
+6. Group episodes under **Collections**. In Explore, tick episodes or filter them, then choose **Add to a collection**. The same backup file includes collections.
+7. Select **Export shortlist** to save episode IDs, scores and decisions, either for the open collection or for all Good, Excellent and approved episodes. In the local app, **Export training data** also builds the actual training dataset or sends it to Hugging Face.
 
 ## Import and scoring
 
@@ -27,9 +28,9 @@ Task completion contributes 50%, visibility 25%, use of time 15%, and recording 
 
 ## Export a training dataset
 
-**Export training data** selects the Good and Excellent episodes, including any reviewer corrections. Download a standalone LeRobot v3 ZIP or enter a new Hugging Face dataset name such as `your-account/clean-placements`. The export includes selected camera frames in lossless H.264, actions, observations, task instructions and dataset statistics. The `robosift-selection.json` file maps the new episode IDs to the originals and records the scores. Cleaning here means selecting complete episodes. Timing and visibility affect each score.
+**Export training data** takes a collection, or every Good, Excellent and approved episode. Reviewer corrections count toward the rating. Episodes you rejected are always left out, and the dialog says how many episodes you approved, how many are rated Good or Excellent without your approval, and how many have neither. Download a standalone LeRobot v3 ZIP or enter a new Hugging Face dataset name such as `your-account/clean-placements`. The export includes selected camera frames in lossless H.264, actions, observations, task instructions and dataset statistics. The `robosift-selection.json` file maps the new episode IDs to the originals and records the scores, decisions, rejection reasons and collection name. Written notes are not included. Cleaning here means selecting complete episodes. Timing and visibility affect each score.
 
-To publish automatically, enable **Send Good and Excellent episodes to Hugging Face after scoring** when importing. RoboSift creates a **new private dataset** under the chosen name. Provide a Hugging Face write token in the local dialog or use `hf auth login` in the same environment as the app. A token entered in the dialog stays in memory for that upload. Use an unused destination name. If the upload fails after repository creation, the local ZIP remains available. Retry the same selection and destination to continue if its private revision is unchanged.
+To publish automatically, enable **Send Good, Excellent and approved episodes to Hugging Face after scoring** when importing. Episodes you rejected earlier are left out. RoboSift creates a **new private dataset** under the chosen name. Provide a Hugging Face write token in the local dialog or use `hf auth login` in the same environment as the app. A token entered in the dialog stays in memory for that upload. Use an unused destination name. If the upload fails after repository creation, the local ZIP remains available. Retry the same selection and destination to continue if its private revision is unchanged.
 
 ## Use a live vision model
 

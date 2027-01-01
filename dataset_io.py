@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -85,7 +86,43 @@ def validate_source(folder):
     return info
 
 
+# Control, formatting, lone surrogate and line separator characters. Joiners are needed by some scripts and emoji.
+# isprintable() would also refuse emoji newer than this Python.
+HIDDEN, JOINERS = ("Cc", "Cf", "Cs", "Zl", "Zp"), "\u200c\u200d"
+REJECT_REASONS = ("task", "hidden", "instruction", "motion", "recording", "other")
+
+
+def assessed_score(values):
+    """Work out a rating from an assessment sent by the browser. Never trust a score or rating it sends."""
+    if not isinstance(values, dict):
+        raise ValueError("Invalid review correction.")
+    metrics = [values.get(k) for k in ("visibility", "use", "quality")]
+    if values.get("outcome") not in ("success", "failure", "unclear") or any(type(v) is not int or not 0 <= v <= 100 for v in metrics):
+        raise ValueError("Invalid review correction.")
+    return core.aggregate(values["outcome"], *metrics)
+
+
+def chosen_collection(payload, known):
+    """The saved collection to export, or None to export by rating and approval."""
+    collection = payload.get("collection")
+    if collection is None:
+        return None, None
+    name, ids = (collection.get("name"), collection.get("episodes")) if isinstance(collection, dict) else (None, None)
+    if not isinstance(name, str) or not name.strip() or len(name) > 60 or any(unicodedata.category(c) in HIDDEN and c not in JOINERS for c in name):
+        raise ValueError("Invalid collection name.")
+    if not isinstance(ids, list) or any(type(i) is not int or i not in known for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("The collection has episodes that are not in this report.")
+    if not ids:
+        raise ValueError("This collection has no episodes.")
+    return name.strip(), set(ids)
+
+
 def export_selection(payload):
+    """Choose the episodes to export. Returns the report and what to build: a name, the rows and what was left out.
+
+    A collection exports the episodes in it. Without one, Good, Excellent and approved episodes are exported.
+    Either way, an episode a person rejected is left out.
+    """
     key = payload.get("report")
     if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{16}", key):
         raise ValueError("Open a completed report first.")
@@ -93,32 +130,73 @@ def export_selection(payload):
     if not report_file.is_file():
         raise ValueError("The selected report is unavailable in this workspace.")
     report = json.loads(report_file.read_text())
-    changes = payload.get("corrections", {})
-    if not isinstance(changes, dict):
+    changes, live, decisions = (payload.get(k, {}) for k in ("corrections", "live_scores", "decisions"))
+    if not all(isinstance(v, dict) for v in (changes, live, decisions)):
         raise ValueError("Invalid review corrections.")
-    selected = []
+    name, members = chosen_collection(payload, {episode["id"] for episode in report["episodes"]})
+    rows, left_out = [], []
     for episode in report["episodes"]:
-        if not episode.get("outcome"):
+        number = str(episode["id"])
+        label, score, scored_live, patch = episode["label"], episode["score"], False, None
+        if not episode.get("outcome") and number in live:
+            score, label = assessed_score(live[number])
+            scored_live = True
+        if (episode.get("outcome") or scored_live) and changes.get(number) is not None:
+            patch = changes[number]
+            score, label = assessed_score(patch)
+        decision = decisions.get(number)
+        status = None
+        if decision is not None:
+            status = decision.get("status") if isinstance(decision, dict) else None
+            if status not in ("approved", "rejected") or (status == "rejected" and decision.get("reason") not in REJECT_REASONS):
+                raise ValueError("Invalid review decision.")
+        good = label in ("Good", "Excellent")
+        if not (episode["id"] in members if members is not None else good or status == "approved"):
             continue
-        patch = changes.get(str(episode["id"]))
-        label, score = episode["label"], episode["score"]
-        if patch is not None:
-            if not isinstance(patch, dict):
-                raise ValueError("Invalid review correction.")
-            metrics = [patch.get(k) for k in ("visibility", "use", "quality")]
-            if patch.get("outcome") not in ("success", "failure", "unclear") or any(type(v) is not int or not 0 <= v <= 100 for v in metrics):
-                raise ValueError("Invalid review correction.")
-            score, label = core.aggregate(patch["outcome"], *metrics)
-        if label in ("Good", "Excellent"):
-            selected.append({"source_episode":episode["id"], "rating":label, "score":score, "reviewed":patch is not None})
-    if not selected:
-        raise ValueError("This report has no Good or Excellent episodes to export.")
-    return report, sorted(selected, key=lambda row: row["source_episode"])
+        row = {"source_episode":episode["id"], "rating":label, "score":score, "reviewed":patch is not None}
+        if scored_live:
+            row["scored_live"] = True
+        if status == "rejected":
+            left_out.append({"source_episode":episode["id"], "rating":label, "score":score, "decision":"rejected", "reason":decision["reason"]})
+        else:
+            rows.append(dict(row, decision="approved") if status else row)
+    if not rows:
+        raise ValueError("Every episode in this collection was rejected." if members else "This report has no Good, Excellent or approved episodes to export.")
+    by_id = lambda row: row["source_episode"]
+    return report, {"name":name, "rows":sorted(rows, key=by_id), "left_out":sorted(left_out, key=by_id)}
 
 
-def build_subset(report, selected, progress):
+def describe(selection):
+    """Plain sentences for the dataset card. A person's approval and the scorer's rating are counted separately."""
+    rows = selection["rows"]
+    approved = sum(row.get("decision") == "approved" for row in rows)
+    rated = sum(row["rating"] in ("Good", "Excellent") and "decision" not in row for row in rows)
+    neither = len(rows) - approved - rated
+    parts = []
+    if approved:
+        parts.append(f"{approved} approved by a person")
+    if rated:
+        parts.append(f"{rated} rated Good or Excellent, without an approval")
+    if neither:
+        parts.append(f"{neither} with neither an approval nor a Good or Excellent rating")
+    source = "a collection saved in RoboSift" if selection["name"] else "the report"
+    text = f"{len(rows)} episodes selected from {source}: {', '.join(parts)}."
+    if selection["left_out"]:
+        text += f" {len(selection['left_out'])} rejected by a person were left out."
+    return text
+
+
+def build_subset(report, selection, progress):
+    selected = selection["rows"]
     manifest = {"source":report["repo"], "revision":report["revision"], "scorer_version":report["version"],
                 "selection":"Good and Excellent", "episodes":[dict(row, episode_index=i) for i,row in enumerate(selected)]}
+    # Without a collection or decisions the manifest stays as it was, so an unfinished upload can still be resumed.
+    if selection["name"]:
+        manifest.update(selection="Collection", collection=selection["name"])
+    elif any("decision" in row for row in selected) or selection["left_out"]:
+        manifest["selection"] = "Good, Excellent and approved"
+    if selection["left_out"]:
+        manifest["left_out"] = selection["left_out"]
     serial = json.dumps(manifest, sort_keys=True, indent=2)
     key = hashlib.sha256(("robosift-v1\n" + serial).encode()).hexdigest()
     exports = core.CACHE / "exports"
@@ -148,7 +226,7 @@ def build_subset(report, selected, progress):
             droid = report["repo"] == core.DEMO_REPO and report["revision"] == core.DEMO_REV
             credit = "\nDROID recordings by Khazatsky et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Source](https://droid-dataset.github.io/). The recordings were selected and re-encoded.\n" if droid else ""
             card = "---\ntags:\n- robotics\n- lerobot\n" + ("license: cc-by-4.0\n" if droid else "") + "---\n# RoboSift training selection\n\n"
-            (dataset / "README.md").write_text(card + f"{len(selected)} Good or Excellent episodes selected from {report['repo']} at revision {report['revision']}. See robosift-selection.json for the mapping to original episode IDs and scores.\n" + credit)
+            (dataset / "README.md").write_text(card + f"{describe(selection)} Source: {report['repo']} at revision {report['revision']}. See robosift-selection.json for the original episode IDs, scores and review decisions.\n" + credit)
             # Package only standard dataset files and provenance. Library caches stay local.
             with zipfile.ZipFile(stage / "robosift-training.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
                 for file in sorted(dataset.rglob("*")):

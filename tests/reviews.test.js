@@ -94,7 +94,7 @@ test('a restore says which score corrections were left out and why', () => {
   const same = R.corrections(raw, episodes, {[second]:{...good, use:10}}, true);
   assert.deepEqual(same, {usable:{[first]:{outcome:'success', note:'seen', visibility:80, use:70, quality:90}}, kept:1, version:0, unassessed:1, invalid:1});
   const message = R.restoreMessage(none, same);
-  for (const part of ['1 score correction.', 'Kept 1 score correction already here', 'no assessment here', 'could not be read', 'change what is exported']) assert.ok(message.includes(part), part);
+  for (const part of ['1 score correction.', 'Kept 1 score correction already here', 'no assessment here', 'could not be read', 'can change what is exported']) assert.ok(message.includes(part), part);
 
   const other = R.corrections({[first]:good, [second]:good}, episodes, {}, false);
   assert.deepEqual([Object.keys(other.usable).length, other.version], [0, 2]);

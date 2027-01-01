@@ -7,7 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY analyzer.py server.py dataset_io.py split_dataset.py live_scoring.py hosted_server.py ./
 COPY hosting/rubric.json ./hosting/
 COPY site/vendor ./site/vendor
-COPY site/browser-import.js site/episode-score.js site/app.css site/workspace.css site/filters.js site/player.js site/reviews.js site/review-page.js site/explore.js site/app.js site/dataset-actions.css site/dataset-actions.js site/home.css site/home.js site/index.html site/workspace.html site/seed.js ./site/
+COPY site/browser-import.js site/episode-score.js site/app.css site/workspace.css site/filters.js site/player.js site/reviews.js site/review-page.js site/collections.js site/collections-page.js site/explore.js site/app.js site/dataset-actions.css site/dataset-actions.js site/home.css site/home.js site/index.html site/workspace.html site/seed.js ./site/
 COPY site/assets/franka-arm.webp ./site/assets/
 COPY site/comparison/control.js site/comparison/interrupted-c1.mp4 ./site/comparison/
 ARG DEMO_REPORT=2527414c299d9e00

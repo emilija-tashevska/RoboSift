@@ -36,23 +36,28 @@ function saveReviews(log) {
 function refreshReviews() {
   if (view === 'explore') renderExplore();
   else if (view === 'review') renderReviewPage();
+  else if (view === 'collections') renderCollectionsPage();
   else renderDecision();
+  refreshExport();
 }
 function changeReviews(log, message) {
   const before = reviewLog;
   const saved = saveReviews(log);
   refreshReviews();
   if (saved && message) notify(message, {label:'Undo', run:() => {
+    bulkAt = -SETTLE_MS;
     saveReviews(Reviews.revert(reviewLog, before, log));
     refreshReviews();
     focusHeading();
   }});
 }
-const focusHeading = () => $({explore:'results-count', review:'review-title', episode:'task-title'}[view]).focus({preventScroll:true});
+const focusHeading = () => $({explore:'results-count', review:'review-title', collections:'collections-title', episode:'task-title'}[view]).focus({preventScroll:true});
 
 function sendToReview(ids) {
   if (!ids.length) return;
   changeReviews(Reviews.add(reviewLog, ids), `${ids.length} ${ids.length === 1 ? 'episode' : 'episodes'} sent to review.`);
+  picked.clear();
+  if (view === 'explore') renderResults();
   focusHeading();
 }
 function decide(status, details) {
@@ -161,7 +166,7 @@ function renderReviewPage() {
     const cell = el('td'), button = el('button', 'Remove', 'row-action');
     button.type = 'button';
     button.setAttribute('aria-label', 'Remove episode ' + epId(item.id) + ' from the queue');
-    button.onclick = () => { changeReviews(Reviews.remove(reviewLog, item.id), `Episode ${epId(item.id)} removed from the queue.`); $('review-title').focus({preventScroll:true}); };
+    button.onclick = () => { if (repeated()) return; changeReviews(Reviews.remove(reviewLog, item.id), `Episode ${epId(item.id)} removed from the queue.`); $('review-title').focus({preventScroll:true}); };
     cell.append(button);
     return reviewRow(episodes.get(item.id), [el('td', shortWhy[item.why]), cell]);
   }));
@@ -172,7 +177,7 @@ function renderReviewPage() {
     status.append(el('span', decisionNames[item.status], 'tag decided ' + item.status));
     return reviewRow(episodes.get(item.id), [status, el('td', [item.reason ? Reviews.REASONS[item.reason] : '', item.note].filter(Boolean).join(': ') || '—')]);
   }));
-  $('backup-download').disabled = !decided.length && !reviewLog.added.length && !reviewLog.removed.length && !Object.keys(overrides).length;
+  $('backup-download').disabled = !decided.length && !reviewLog.added.length && !reviewLog.removed.length && !Object.keys(overrides).length && !collectionList.length;
 }
 function showReviewPage() {
   const returning = view === 'episode' ? currentId : null;
@@ -186,7 +191,7 @@ function showReviewPage() {
 
 function downloadBackup() {
   const backup = {kind:BACKUP_KIND, version:1, dataset:report.repo, revision:report.revision, scorer_version:report.version,
-    saved_at:new Date().toISOString(), reviews:reviewLog, corrections:overrides};
+    saved_at:new Date().toISOString(), reviews:reviewLog, corrections:overrides, collections:collectionList};
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'})), link = el('a');
   link.href = url;
   link.download = report.repo.split(/[/:]/).pop() + '-reviews.json';
@@ -207,10 +212,15 @@ async function restoreBackup(file) {
   const scores = Reviews.corrections(backup.corrections, report.episodes, overrides, backup.scorer_version === report.version);
   // The score is worked out again here, never taken from the file.
   for (const [id, correction] of Object.entries(scores.usable)) overrides[id] = {...correction, ...labelScore(correction)};
-  const stored = saveReviews(merged.log) && (!Object.keys(scores.usable).length || storeEdits());
+  const groups = Collections.merge(collectionList, Collections.parse(backup.collections, knownIds()));
+  // Save every part even if one fails, so that nothing is missing from this session.
+  const saved = [saveReviews(merged.log), saveCollections(groups.list), !Object.keys(scores.usable).length || storeEdits()];
+  const stored = saved.every(Boolean);
   renderReport();
   renderDecision();
-  if (stored) notify(Reviews.restoreMessage(merged, scores), {label:'Close', keep:true, run:focusHeading});
+  refreshCollections();
+  notify(Reviews.restoreMessage(merged, scores, groups) + (stored ? '' : ' Browser storage is full or unavailable, so this lasts only until you close the page. Download a backup first.'),
+    {label:'Close', keep:true, run:focusHeading});
 }
 
 function reviewKeys(event) {
@@ -244,7 +254,7 @@ function bindReviews() {
     changeReviews(Reviews.clear(reviewLog, currentId), `Decision cleared for episode ${epId(currentId)}.`);
     $('decide-approved').focus();
   };
-  $('send-review').onclick = () => sendToReview(sendable());
+  $('send-review').onclick = () => { if (!repeated()) sendToReview(sendable()); };
   $('review-start').onclick = startReview;
   $('backup-download').onclick = downloadBackup;
   $('backup-restore').onclick = () => $('backup-file').click();
