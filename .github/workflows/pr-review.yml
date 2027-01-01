@@ -1,0 +1,98 @@
+name: pr-review
+
+# Reviews, comments and merges a pass. Runs after CI, from the main branch's copy of these files, so a
+# pull request cannot change its own reviewer. See .github/pr-review/review.py.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  review:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      # One group per commit. Tests of two pushes can finish in any order, so with one group per
+      # branch the older commit could cancel the review of the newer one.
+      group: pr-review-${{ github.event.workflow_run.head_branch }}-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: true
+    permissions:
+      contents: write # merge
+      pull-requests: write # comment
+      issues: write
+      statuses: write
+      actions: write # start CI on main after a merge
+    env:
+      WORK: ${{ github.workspace }}/work
+      REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      TESTS: ${{ github.event.workflow_run.conclusion }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trusted
+          persist-credentials: false
+      # Read as text only. Nothing in this folder is ever run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: work/code
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the pull request
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 trusted/.github/pr-review/review.py prepare
+      - name: Install Claude Code
+        if: steps.prepare.outputs.found == 'true'
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - name: Ask Claude
+        if: steps.prepare.outputs.found == 'true'
+        # A failure here is reported by the next step, never treated as a pass.
+        continue-on-error: true
+        env:
+          # The subscription token is used when present, otherwise the API key.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
+        run: |
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          python3 trusted/.github/pr-review/review.py review
+      - name: Post the verdict, and merge a pass
+        if: steps.prepare.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 trusted/.github/pr-review/review.py finish
+
+  main-broken:
+    if: >-
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/pr-review/review.py main-broken
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_URL: ${{ github.event.workflow_run.html_url }}
