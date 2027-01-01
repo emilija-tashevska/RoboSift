@@ -290,7 +290,33 @@ const Player = (() => {
     else return;
     event.preventDefault();
   }
+  // With a touch screen, a tap or sideways drag moves the playhead and an up or down swipe only scrolls.
+  function touchLane(lane) {
+    let start = null, dragging = false;
+    const move = event => {
+      const {left, width} = lane.getBoundingClientRect();
+      jump(Math.min(1, Math.max(0, (event.clientX - left) / width)) * length);
+    };
+    lane.addEventListener('pointerdown', event => {
+      if (event.target === $('scrubber') || $('scrubber').disabled || !event.isPrimary || event.button) return;
+      start = event;
+      dragging = false;
+      lane.setPointerCapture(event.pointerId);
+    });
+    lane.addEventListener('pointermove', event => {
+      if (!start || event.pointerId !== start.pointerId) return;
+      if (Math.abs(event.clientX - start.clientX) > 6) dragging = true;
+      if (dragging) move(event);
+    });
+    lane.addEventListener('pointerup', event => {
+      if (!start || event.pointerId !== start.pointerId) return;
+      if (dragging || Math.abs(event.clientY - start.clientY) < 10) move(event);
+      start = null;
+    });
+    lane.addEventListener('pointercancel', () => { start = null; });
+  }
   function bind() {
+    touchLane($('scrubber').parentElement);
     $('play').onclick = toggle;
     $('back-frame').onclick = () => stepFrames(-1);
     $('next-frame').onclick = () => stepFrames(1);
