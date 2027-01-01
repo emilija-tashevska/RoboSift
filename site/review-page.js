@@ -193,18 +193,6 @@ function downloadBackup() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-function validCorrections(raw) {
-  const result = {}, known = knownIds();
-  for (const [key, saved] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
-    const id = Number(key);
-    if (!known.has(id) || !byId(id).outcome || !saved || !['success', 'failure', 'unclear'].includes(saved.outcome)) continue;
-    if (!fields.every(([name]) => Number.isInteger(saved[name]) && saved[name] >= 0 && saved[name] <= 100)) continue;
-    const correction = {outcome:saved.outcome, note:typeof saved.note === 'string' ? saved.note.slice(0, 300) : ''};
-    for (const [name] of fields) correction[name] = saved[name];
-    result[id] = Object.assign(correction, labelScore(correction));
-  }
-  return result;
-}
 async function restoreBackup(file) {
   const dataset = report;
   let backup;
@@ -215,17 +203,14 @@ async function restoreBackup(file) {
     notify('That backup is for a different dataset or a different version of this one. Nothing was changed.');
     return;
   }
-  const {log, restored, kept} = Reviews.merge(reviewLog, Reviews.parse(backup.reviews, knownIds()));
-  // Corrections carry a score, so they only fit the scorer version they were made for.
-  const incoming = backup.scorer_version === report.version ? validCorrections(backup.corrections) : {};
-  const fresh = Object.keys(incoming).filter(id => !overrides[id]);
-  for (const id of fresh) overrides[id] = incoming[id];
-  const stored = saveReviews(log) && (!fresh.length || storeEdits());
+  const merged = Reviews.merge(reviewLog, Reviews.parse(backup.reviews, knownIds()));
+  const scores = Reviews.corrections(backup.corrections, report.episodes, overrides, backup.scorer_version === report.version);
+  // The score is worked out again here, never taken from the file.
+  for (const [id, correction] of Object.entries(scores.usable)) overrides[id] = {...correction, ...labelScore(correction)};
+  const stored = saveReviews(merged.log) && (!Object.keys(scores.usable).length || storeEdits());
   renderReport();
   renderDecision();
-  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-  if (stored) notify(`Restored ${plural(restored, 'decision')} and ${plural(fresh.length, 'score correction')}.`
-    + (kept ? ` Kept ${plural(kept, 'newer decision')} already here.` : '') + (fresh.length ? ' Score corrections change what is exported.' : ''));
+  if (stored) notify(Reviews.restoreMessage(merged, scores), {label:'Close', keep:true, run:focusHeading});
 }
 
 function reviewKeys(event) {

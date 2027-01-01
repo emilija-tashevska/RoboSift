@@ -152,7 +152,7 @@ function renderActive() {
   };
   if (filters.q.trim()) token(`“${filters.q.trim()}”`, {q:''});
   for (const [key, names] of Object.entries(optionNames)) for (const value of filters[key]) {
-    token((value === 'none' ? 'Outcome: ' : '') + names[value], {[key]:filters[key].filter(v => v !== value)});
+    token((key === 'outcome' && value === 'none' ? 'Outcome: ' : '') + names[value], {[key]:filters[key].filter(v => v !== value)});
   }
   for (const key of EpisodeFilters.RANGES) {
     const [low, high] = filters[key];

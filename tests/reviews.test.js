@@ -84,3 +84,25 @@ test('a decision dated in the future loses to one made today', () => {
   assert.equal(R.merge(mine, R.parse(raw, known)).log.decisions[0].status, 'approved');
   assert.equal(R.parse(raw, known).decisions[0].status, 'rejected');
 });
+test('a restore says which score corrections were left out and why', () => {
+  const none = {log:R.empty(), restored:0, kept:0, queued:0};
+  const good = {outcome:'success', visibility:80, use:70, quality:90, note:'seen', score:100, label:'Excellent'};
+  const assessed = episodes.filter(ep => ep.outcome).map(ep => ep.id), missing = [...known].find(id => !assessed.includes(id));
+  assert.ok(assessed.length >= 2 && missing !== undefined);
+  const [first, second] = assessed, raw = {[first]:good, [second]:good, [missing]:good, 99:good, __proto__:good};
+
+  const same = R.corrections(raw, episodes, {[second]:{...good, use:10}}, true);
+  assert.deepEqual(same, {usable:{[first]:{outcome:'success', note:'seen', visibility:80, use:70, quality:90}}, kept:1, version:0, unassessed:1, invalid:1});
+  const message = R.restoreMessage(none, same);
+  for (const part of ['1 score correction.', 'Kept 1 score correction already here', 'no assessment here', 'could not be read', 'change what is exported']) assert.ok(message.includes(part), part);
+
+  const other = R.corrections({[first]:good, [second]:good}, episodes, {}, false);
+  assert.deepEqual([Object.keys(other.usable).length, other.version], [0, 2]);
+  assert.match(R.restoreMessage(none, other), /Not restored: 2 score corrections made for a different scorer version\./);
+  assert.equal(R.corrections({[first]:good}, episodes, {[first]:good}, true).kept, 0);
+});
+test('a restore that only changes the queue says so', () => {
+  const merged = R.merge(R.empty(), R.add(R.remove(R.empty(), 2), [3]));
+  assert.equal(merged.queued, 2);
+  assert.match(R.restoreMessage(merged, R.corrections(null, episodes, {}, true)), /Updated the queue for 2 episodes\./);
+});

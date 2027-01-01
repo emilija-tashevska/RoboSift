@@ -18,7 +18,7 @@ const storageKey=()=>`takecheck/v1/${report.repo}/${report.revision}/${report.ve
 function notify(message,action){
   clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;
   if(action){const button=el('button',action.label);button.type='button';button.onclick=()=>{$('toast').hidden=true;action.run();};$('toast').append(button);}
-  toastTimer=setTimeout(()=>$('toast').hidden=true,action?8000:3500);
+  if(!action?.keep)toastTimer=setTimeout(()=>$('toast').hidden=true,action?8000:3500);
 }
 function loadReport(data){
   if (!data || !Array.isArray(data.episodes) || !data.episodes.length) throw new Error('The report has no episodes.');

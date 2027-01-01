@@ -18,6 +18,7 @@ const Reviews = (() => {
     added:'You sent this episode to review.',
   };
   const NOTE_LIMIT = 300;
+  const METRICS = ['visibility', 'use', 'quality'];
 
   const empty = () => ({added:[], removed:[], decisions:{}});
   // Based on the automatic assessment, so correcting a score does not drop the episode from the queue.
@@ -125,9 +126,41 @@ const Reviews = (() => {
     const mentioned = new Set([...log.added, ...log.removed]);
     result.added = [...log.added, ...backup.added.filter(id => !mentioned.has(id))];
     result.removed = [...log.removed, ...backup.removed.filter(id => !mentioned.has(id))];
-    return {log:result, restored, kept};
+    const queued = result.added.length - log.added.length + result.removed.length - log.removed.length;
+    return {log:result, restored, kept, queued};
   }
-  return {REASONS, WHY, NOTE_LIMIT, empty, queue, list, waiting, statusOf, next, decide, clear, add, remove, revert, parse, merge};
+  // Sort a backup's score corrections into usable ones and counts of those left out, by reason.
+  // A correction carries a score, so it only fits the scorer version it was made for, and an episode with an assessment.
+  function corrections(raw, episodes, existing, sameVersion) {
+    const result = {usable:{}, kept:0, version:0, unassessed:0, invalid:0}, byId = new Map(episodes.map(ep => [String(ep.id), ep]));
+    for (const [id, saved] of Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})) {
+      const valid = byId.has(id) && saved && ['success', 'failure', 'unclear'].includes(saved.outcome)
+        && METRICS.every(name => Number.isInteger(saved[name]) && saved[name] >= 0 && saved[name] <= 100);
+      if (!valid) { result.invalid++; continue; }
+      const correction = {outcome:saved.outcome, note:typeof saved.note === 'string' ? saved.note.slice(0, NOTE_LIMIT) : ''};
+      for (const name of METRICS) correction[name] = saved[name];
+      const mine = existing[id];
+      if (mine) { if (Object.keys(correction).some(name => (mine[name] ?? '') !== correction[name])) result.kept++; }
+      else if (!sameVersion) result.version++;
+      else if (!byId.get(id).outcome) result.unassessed++;
+      else result.usable[id] = correction;
+    }
+    return result;
+  }
+  // What a restore did, including anything it left out.
+  function restoreMessage({restored, kept, queued}, scores) {
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`, used = Object.keys(scores.usable).length;
+    const parts = [`Restored ${plural(restored, 'decision')} and ${plural(used, 'score correction')}.`];
+    if (queued) parts.push(`Updated the queue for ${plural(queued, 'episode')}.`);
+    if (kept) parts.push(`Kept ${plural(kept, 'newer decision')} already here.`);
+    if (scores.kept) parts.push(`Kept ${plural(scores.kept, 'score correction')} already here instead of the backup’s.`);
+    if (scores.version) parts.push(`Not restored: ${plural(scores.version, 'score correction')} made for a different scorer version.`);
+    if (scores.unassessed) parts.push(`Not restored: ${plural(scores.unassessed, 'score correction')} for episodes that have no assessment here.`);
+    if (scores.invalid) parts.push(`Not restored: ${plural(scores.invalid, 'score correction')} that could not be read.`);
+    if (used) parts.push('Score corrections change what is exported.');
+    return parts.join(' ');
+  }
+  return {REASONS, WHY, NOTE_LIMIT, empty, queue, list, waiting, statusOf, next, decide, clear, add, remove, revert, parse, merge, corrections, restoreMessage};
 })();
 
 if (typeof module !== 'undefined') module.exports = Reviews;
