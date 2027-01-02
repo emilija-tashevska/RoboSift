@@ -1,0 +1,159 @@
+{
+ "dataset": "lerobot/droid_100",
+ "revision": "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9",
+ "method": "An AI agent drafted each task from frames sampled across the whole episode in all three cameras, with extra frames around the key moments of some episodes. It did not watch the clips at full frame rate. The agent knew every episode was filed as a failure. A blank task means the goal is not visible, and seen says why.",
+ "episodes": [
+  {
+   "episode": 5,
+   "task": "Put the green block in the black bowl",
+   "confidence": "high",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper closes on the green block and carries it toward the bowl. The block ends up on the table beside the bowl."
+  },
+  {
+   "episode": 9,
+   "task": "Put the yellow block and the remote in the box",
+   "confidence": "medium",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The yellow block goes into the white box. The gripper then lifts the remote, and it ends up back on the table. The goal may have been to put away more of the objects."
+  },
+  {
+   "episode": 18,
+   "task": "Move the towel from the chair to the desk",
+   "confidence": "low",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper lifts a gray towel off the chair and the towel falls out of view while the gripper is still closed. The desk is a guess from the direction of travel."
+  },
+  {
+   "episode": 41,
+   "task": "Put the marker in the cup",
+   "confidence": "low",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The open gripper moves down over a marker lying beside a paper cup, pushes the cup, and never closes. The cup as the destination is a guess from the layout."
+  },
+  {
+   "episode": 47,
+   "task": "Take the blue marker out of the glass",
+   "confidence": "high",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper closes on a blue marker standing in a wine glass. The glass tips over with the marker still inside."
+  },
+  {
+   "episode": 48,
+   "task": "Pour the beans from the glass into the red bowl",
+   "confidence": "high",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper lifts a glass and tilts it near the red bowl. Dark beans land on the tray. Some beans were already in the bowl and on the tray at the start."
+  },
+  {
+   "episode": 49,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper closes on one of two small glass jars and the other jar is knocked over. The first jar is let go close to where it started. Nothing shows where it was meant to go."
+  },
+  {
+   "episode": 55,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper pinches a folded white towel, drags it a short way and lets go. This could be folding, unfolding or moving it."
+  },
+  {
+   "episode": 59,
+   "task": "Close the drawer",
+   "confidence": "medium",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper closes on the knob of a red drawer that is already open, pushes it partly closed, then lets go. The drawer is still partly open at the end."
+  },
+  {
+   "episode": 61,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The arm barely moves in 50 frames and touches nothing. A spray bottle, plastic packaging and a box are on the table."
+  },
+  {
+   "episode": 65,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper lifts a wooden spoon off the stove and the spoon falls to the floor. Nothing shows where it was meant to go."
+  },
+  {
+   "episode": 67,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The arm opens a toy microwave with a pot inside, then moves around the open door with the gripper open. Opening the door worked, so the goal that failed is not visible."
+  },
+  {
+   "episode": 76,
+   "task": "Take the black part out of the plastic bag",
+   "confidence": "medium",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper pulls a black part with cables partly out of a clear bag, then loses it on the table. It may have been meant to go somewhere else afterwards."
+  },
+  {
+   "episode": 79,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The clip has 13 frames and the arm does not visibly move."
+  },
+  {
+   "episode": 82,
+   "task": "Open the cardboard box",
+   "confidence": "medium",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper lifts the lid and the box opens. The lid is shut again in the last frame. Closing the box could have been part of the goal."
+  },
+  {
+   "episode": 83,
+   "task": "Take the blue toy out of the green bowl",
+   "confidence": "low",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper closes around a blue object in a see-through green bowl. The clip ends before anything is lifted."
+  },
+  {
+   "episode": 85,
+   "task": "",
+   "confidence": null,
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The gripper moves a red pepper a short way across the table, sets it down and leaves. That looks finished, so the goal that failed is not visible."
+  },
+  {
+   "episode": 86,
+   "task": "Push down the toaster lever",
+   "confidence": "high",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "The closed gripper pushes the lever down and a light comes on. The lever is back up in the last frame."
+  },
+  {
+   "episode": 87,
+   "task": "Put the small items in the open drawer and close it",
+   "confidence": "medium",
+   "written_by": "agent, from video",
+   "reviewed_by_owner": false,
+   "seen": "A small gray item and a plastic bag go into the open drawer. The arm then reaches for the front of the drawer, which is still open at the end."
+  }
+ ]
+}

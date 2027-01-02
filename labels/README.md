@@ -20,4 +20,17 @@ The LeRobot dataset has no file paths. They were read from `episode_metadata/fil
 - **Nobody on this project has watched the 100 videos to confirm the labels.** They record how DROID filed each episode.
 - **Episode 42 is doubtful.** It is filed as a success. A [community audit](https://huggingface.co/datasets/lerobot/droid_100/discussions/2) says the remote is dropped mid-motion. The label is left as filed.
 
+## Task text for the failed episodes
+
+None of the 19 failures has task text in the dataset. `droid_100_failure_tasks.json` holds drafts written by an AI agent from the video. The drafts are not original DROID annotations.
+
+| Field | Meaning |
+|---|---|
+| `task` | What the robot seems to be trying to do. Blank when the goal is not visible |
+| `confidence` | `high`, `medium` or `low`, as judged by the agent. Empty when `task` is blank |
+| `seen` | What happens in the video, and any reason for doubt or for a blank |
+| `reviewed_by_owner` | `false` until the owner has checked the row |
+
+The agent looked at frames sampled across each episode, not the full clips, and knew each episode was filed as a failure. `seen` describes the outcome, so never put it in a scorer prompt. `failure_frames/` has the start, middle and end of each episode from all three cameras: exterior 1, exterior 2 and wrist.
+
 Recordings and metadata are from DROID by Khazatsky et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
