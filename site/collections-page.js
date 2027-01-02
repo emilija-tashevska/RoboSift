@@ -195,7 +195,7 @@ function fillExportChoices(choice) {
 }
 // Reviews or collections changed, perhaps in another tab, while the export dialog is open.
 function refreshExport() {
-  if (exporting || !$('training-export').open) return;
+  if (!$('training-export').open || exporting) return;
   const choice = $('export-choice').value, sameDataset = report === exportDataset;
   fillExportChoices(choice);
   if (sameDataset && $('export-choice').value !== choice) $('export-status').textContent = `${$('export-status').textContent} That collection was deleted. Check the episodes before you export.`.trim();

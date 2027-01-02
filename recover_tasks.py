@@ -74,10 +74,8 @@ def fields(data, i, end):
         i += size
 
 
-def read_records(path):
-    """Read recording path and arm state from a TFRecord file of tf.train.Example messages."""
-    wanted = {"episode_metadata/file_path": "path", "steps/observation/cartesian_position": "arm",
-              "steps/observation/gripper_position": "gripper"}
+def read_examples(path, wanted):
+    """Read chosen features, as {name: first bytes value or float array}, from a TFRecord file of tf.train.Example messages."""
     with open(path, "rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
         i = 0
         while i < len(data):
@@ -92,7 +90,15 @@ def read_records(path):
                         _, l0, l1 = next(fields(data, v0, v1))
                         parts = [data[x:y] for _, x, y in fields(data, l0, l1)]
                         record[name] = parts[0].decode() if name == "path" else np.frombuffer(b"".join(parts), "<f4")
-            yield record["path"], np.column_stack([record["arm"].reshape(-1, 6), record["gripper"]])
+            yield record
+
+
+def read_records(path):
+    """Read recording path and arm state, in the LeRobot order."""
+    wanted = {"episode_metadata/file_path": "path", "steps/observation/cartesian_position": "arm",
+              "steps/observation/gripper_position": "gripper"}
+    for record in read_examples(path, wanted):
+        yield record["path"], np.column_stack([record["arm"].reshape(-1, 6), record["gripper"]])
 
 
 def recording_name(path):

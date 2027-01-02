@@ -9,7 +9,7 @@ On this Mac, double-click **Start RoboSift.command**. The app opens at [127.0.0.
 ## A one-minute demo
 
 1. Open the workspace. **Explore** shows every episode: filter by rating, outcome, score, visibility or duration, and copy the address to return to the same view. Open an episode, play it, then select a smaller camera to make it large. All three cameras stay on the same moment.
-2. Select the yellow **Evidence** marker on the timeline to see the moment behind the model’s judgment. Click anywhere on the arm movement to jump there. Space plays or pauses, the arrow keys step one frame, and 1 to 3 pick the large camera.
+2. Select the yellow **Evidence** marker on the timeline to see the moment behind the model’s judgment. Click anywhere on the arm movement to jump there. Below it, the gripper line shows how far the gripper is closed, and **Show joints** adds the angle of each of the seven arm joints. The bundled DROID-100 recordings have these charts, imported datasets do not yet. Space plays or pauses, the arrow keys step one frame, and 1 to 3 pick the large camera.
 3. Open **Compare takes** to see the original green-block placement next to a copy cut short before pickup. Each has its own automatically calculated assessment. Only original dataset episodes enter the training shortlist.
 4. Use **Review assessment** if you disagree. An outcome correction immediately recalculates the score and stays in this browser. **Restore automatic** restores the model's judgment.
 5. Open **Review** for the episodes that most need a human look. Press A to approve, R to reject with a reason, or S to skip. In Explore, **Send to review** adds the filtered episodes. Decisions stay in this browser, so use **Download backup** to keep a copy. They do not change scores.
@@ -25,6 +25,10 @@ In the connected Python scoring workspace, choose **Analyze a dataset**. Select 
 Supported tasks include putting a single object in a container or placing it at a named destination such as a table or shelf. The report includes every source episode and gives a reason for each one outside coverage. The app counts leading and trailing still time from recorded arm state and checks continuity and sampled images for recording quality. A local Qwen3-VL 4B model reads six moments across three cameras plus larger final camera observations. It estimates the final object position and the proportion of sampled views showing both the gripper and the task object. For the pinned DROID-100 source, a gripper that stayed fully open throughout a continuous recording rules out a completed pick-and-release. The source-specific check uses the seventh state channel, verified against the wrist view at pickup and release. A clear miss gets Bad. An obscured outcome can receive Review.
 
 Task completion contributes 50%, visibility 25%, use of time 15%, and recording quality 10%. Excellent begins at 85, Good at 50, and a failed task is capped at 49. These are prototype weights. The scores estimate usefulness from the recorded evidence. Downstream training performance has yet to be evaluated.
+
+## Sensor readings
+
+`site/sensors/` holds the gripper and joint readings of the 100 bundled episodes, one value per recorded frame. They come from the [original DROID-100 release](https://storage.googleapis.com/gresearch/robotics/droid_100/1.0.0/dataset_info.json), because the LeRobot copy has hand position instead of joint angles. `python extract_sensors.py` rebuilds them and stops if an episode’s length, task text or arm movement differs from the bundled report. They are for viewing only and do not affect scores.
 
 ## Export a training dataset
 
@@ -62,4 +66,4 @@ The camera footage is from DROID by Khazatsky et al. and the LeRobot DROID-100 r
 
 Run `python3 build_site.py` to prepare the static site in `dist/`. It includes the bundled DROID-100 report, three camera views, comparison clips, browser-local corrections, and shortlist export. The hosted site opens on the product homepage. Dataset ZIP uploads, fresh scoring and Hugging Face publishing run in the Python workspace on your computer or private scoring server.
 
-The underlying DROID recordings are by Khazatsky et al. and distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). RoboSift segments and re-encodes the recordings and shortens a copy of episode 60 for comparison. [Original dataset and authors](https://droid-dataset.github.io/)
+The underlying DROID recordings are by Khazatsky et al. and distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). RoboSift segments and re-encodes the recordings and shortens a copy of episode 60 for comparison. The gripper and joint readings in `site/sensors/` are extracted from the original release, converted to degrees and rounded (gripper to 1%, joints to 0.1°). [Original dataset and authors](https://droid-dataset.github.io/)

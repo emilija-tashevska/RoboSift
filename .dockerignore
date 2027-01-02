@@ -14,6 +14,7 @@ site/**
 !site/filters.js
 !site/explore.js
 !site/player.js
+!site/sensors.js
 !site/reviews.js
 !site/review-page.js
 !site/collections.js
@@ -28,6 +29,9 @@ site/**
 !site/assets/
 site/assets/**
 !site/assets/franka-arm.webp
+!site/sensors/
+site/sensors/**
+!site/sensors/ep-*.json
 !site/comparison/
 site/comparison/**
 !site/comparison/control.js
